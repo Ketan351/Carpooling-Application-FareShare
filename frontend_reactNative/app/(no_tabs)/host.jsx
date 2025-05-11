@@ -29,32 +29,47 @@ export default function HostList() {
   }, []);
 
   const handleSubmit = async () => {
-    const user = auth.currentUser;
-    const token = await user.getIdToken(); // Get Firebase token
-
-    const rideData = {
-      from,
-      to,
-      seats: parseInt(seats),
-      cost: parseFloat(cost),
-      dateTime: date.toISOString(),
-      prioritizeGroups,
-    };
-
     try {
+      const user = auth.currentUser;
+      if (!user) {
+        Alert.alert("Not logged in", "Please log in to host a ride.");
+        return;
+      }
+
+      const token = await user.getIdToken();
+
+      const rideData = {
+        from,
+        to,
+        seats: parseInt(seats),
+        cost: parseFloat(cost),
+        dateTime: date.toISOString(),
+        prioritizeGroups,
+      };
+
       const res = await fetch('http://localhost:5000/api/rides', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`, // important
+          'Authorization': `Bearer ${token}`, // Pass token for backend to decode UID
         },
         body: JSON.stringify(rideData),
       });
 
       const result = await res.json();
+
+      if (!res.ok) {
+        console.error("Ride creation failed:", result);
+        Alert.alert('Failed', result.message || 'Something went wrong');
+        return;
+      }
+
       console.log("Ride Created:", result);
+      Alert.alert("Success", "Your ride was hosted successfully!");
+      router.replace('/'); // or navigate elsewhere
     } catch (err) {
-      console.error("Ride creation failed:", err);
+      console.error("Ride creation error:", err);
+      Alert.alert('Error', err.message || 'Something went wrong');
     }
   };
 

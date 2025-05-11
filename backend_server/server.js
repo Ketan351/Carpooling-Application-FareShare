@@ -7,6 +7,7 @@ const userRoutes = require('./routes/users');
 const rideRoutes = require('./routes/rides');
 const groupRoutes = require('./routes/groups');
 const historyRoutes = require('./routes/history');
+const driverRoutes = require('./routes/drivers');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -19,6 +20,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/rides', rideRoutes);
 app.use('/api/groups', groupRoutes);
 app.use('/api/history', historyRoutes);
+app.use('/api/drivers', driverRoutes);
 
 app.use((err, req, res, next) => {
   console.error(err.stack);

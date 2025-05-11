@@ -16,7 +16,7 @@ exports.createRide = async (req, res, next) => {
       return res.status(403).json({message: 'Cannot create the ride as missing license validation or car details'});
     }
 
-    const ride = await Ride.create({ ...req.body, seats: Number(driver.seats), driverID: driver._id });
+    const ride = await Ride.create({ ...req.body, seats: Number(req.body.seats), driverID: driver._id });
     res.status(201).json(ride);
   } catch (err) { next(err); }
 };

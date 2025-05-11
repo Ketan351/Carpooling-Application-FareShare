@@ -21,6 +21,10 @@ export default function Profile() {
   const [newGroupColor, setNewGroupColor] = useState('#06D6A0');
   const [user, setUser] = useState(null);
   const [userData, setUserData] = useState(null);
+  const [addDriverModalVisible, setAddDriverModalVisible] = useState(false);
+  const [licenseNo, setLicenseNo] = useState('');
+  const [carName, setCarName] = useState('');
+  const [seats, setSeats] = useState('');
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -30,19 +34,30 @@ export default function Profile() {
   }, []);
 
   useEffect(() => {
-    if (user?.email) {
-      fetch(`https://your-backend.com/api/users/by-email/${encodeURIComponent(user.email)}`)
-        .then((res) => res.json())
-        .then((data) => {
+    if (user) {
+      (async () => {
+        try {
+          const token = await user.getIdToken();
+
+          const res = await fetch('http://localhost:5000/api/users/me', {
+            headers: {
+              'Authorization': `Bearer ${token}`
+            }
+          });
+
+          const data = await res.json();
           setUserData(data);
           setEditFirstName(data.firstName);
           setEditLastName(data.lastName);
           setEditLicense(data.licenseValidated);
           if (data.profilePhoto) setProfilePhoto({ uri: data.profilePhoto });
-        })
-        .catch((err) => console.error('Failed to fetch user data', err));
+        } catch (err) {
+          console.error('Failed to fetch user data', err);
+        }
+      })();
     }
   }, [user]);
+
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -55,6 +70,45 @@ export default function Profile() {
     if (!result.canceled) {
       const uri = result.assets[0].uri;
       setEditProfilePhoto(uri);
+    }
+  };
+
+  const handleAddDriver = async () => {
+    if (!licenseNo || !carName || !seats) {
+      alert("Please fill in all fields.");
+      return;
+    }
+
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch('http://localhost:5000/api/drivers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          licenseNo,
+          carName,
+          seats: parseInt(seats, 10)
+        })
+      });
+
+      if (!res.ok) throw new Error('Failed to add driver info');
+
+      const result = await res.json();
+      alert('Driver info added!');
+      setAddDriverModalVisible(false);
+
+      // Re-fetch profile or driver info if needed
+      const updatedRes = await fetch('http://localhost:5000/api/users/me', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const updatedData = await updatedRes.json();
+      setUserData(updatedData);
+    } catch (err) {
+      console.error(err);
+      alert('Error submitting driver data');
     }
   };
 
@@ -123,7 +177,9 @@ export default function Profile() {
 
               <View style={styles.section}> 
                 <Text style={styles.sectionTitle}>Driver Details</Text>
-                <Text style={styles.infoText}>Driver section placeholder</Text>
+                <TouchableOpacity style={styles.button} onPress={() => setAddDriverModalVisible(true)}>
+                  <Text style={styles.buttonText}>Add Driver Info</Text>
+                </TouchableOpacity>
               </View>
 
               <View style={styles.section}> 
@@ -133,6 +189,42 @@ export default function Profile() {
             </>
           )}
         </ScrollView>
+
+        <Modal visible={addDriverModalVisible} transparent animationType="slide">
+          <View style={styles.modalOverlay}>
+            <TouchableOpacity style={styles.modalBackdrop} onPress={() => setAddDriverModalVisible(false)} />
+            <View style={styles.modalContent}>
+              <Text style={styles.modalTitle}>Add Driver Info</Text>
+
+              <TextInput
+                placeholder="License Number"
+                style={styles.input}
+                value={licenseNo}
+                onChangeText={setLicenseNo}
+              />
+              <TextInput
+                placeholder="Car Name"
+                style={styles.input}
+                value={carName}
+                onChangeText={setCarName}
+              />
+              <TextInput
+                placeholder="Seats Available"
+                style={styles.input}
+                keyboardType="numeric"
+                value={seats}
+                onChangeText={setSeats}
+              />
+
+              <TouchableOpacity
+                style={[styles.button, { backgroundColor: '#06D6A0' }]}
+                onPress={handleAddDriver}
+              >
+                <Text style={styles.buttonText}>Submit</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
       </LinearGradient>
     </SafeAreaView>
   );
