@@ -1,15 +1,38 @@
 const User = require('../models/User');
 
-// Sync or create user record from Firebase token data
 exports.syncUser = async (req, res, next) => {
   try {
-    const { uid, email, name, phone_number } = req.user;
-    const [firstName, lastName] = (name || '').split(' ');
+    const {
+      firebaseUID,
+      email,
+      firstName,
+      lastName,
+      phone,
+      profilePhoto,
+      reviewScoreUser,
+      totalReviews,
+      wallet,
+      licenseValidated
+    } = req.body;
+
     const user = await User.findOneAndUpdate(
-      { firebaseUID: uid },
-      { email, firstName, lastName, phone: phone_number },
+      { firebaseUID },
+      {
+        email,
+        firstName,
+        lastName,
+        phone,
+        profilePhoto,
+        reviewScoreUser,
+        totalReviews,
+        wallet,
+        licenseValidated
+      },
       { upsert: true, new: true }
     );
+
     res.json(user);
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 };

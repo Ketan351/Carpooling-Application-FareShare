@@ -19,7 +19,7 @@ export default function HomeScreen() {
     { groupID: '6', groupName: 'Red Rangers', groupColor: '#EF476F' },
     { groupID: '7', groupName: 'Orange Army', groupColor: '#FB8500' },
   ]
-  
+
   const recentRides = [ // Sample recent rides data
     { id: '1', from: 'Auckland', to: 'Rangitoto', driver: 'Paul', car: 'Toyota Prius' },
     { id: '2', from: 'Britomart', to: 'Britain', driver: 'Jenna', car: 'Audi R8' },
@@ -36,6 +36,11 @@ export default function HomeScreen() {
     return () => unsubscribe(); // Clean up on unmount
   }, []);
 
+  const users = auth.currentUser;
+  if (user) {
+    const uid = user.uid; // ✅ This is the Firebase UID
+    console.log("✅ UID:", uid);
+  }
   return (
     <SafeAreaView style={SHARED.container}>
       <TouchableOpacity onPress={() => router.push('/')}> 

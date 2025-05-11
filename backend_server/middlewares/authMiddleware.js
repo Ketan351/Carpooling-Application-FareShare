@@ -1,7 +1,6 @@
 const admin = require('../config/firebase-admin');
 
 module.exports = async (req, res, next) => {
-  return next();
   const authHeader = req.headers.authorization;
   if (!authHeader) return res.status(401).json({ message: 'Missing Authorization header' });
 

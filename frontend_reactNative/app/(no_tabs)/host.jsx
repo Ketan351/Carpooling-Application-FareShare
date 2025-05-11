@@ -1,6 +1,6 @@
 import { StyleSheet, SafeAreaView, TouchableOpacity, View, Text, Image, TextInput, Platform, ScrollView, Modal, Switch } from 'react-native';
-import { useState } from 'react';
-import { useRouter, useEffect } from 'expo-router';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { SHARED, COLORS } from '../styles/global.jsx';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -29,40 +29,34 @@ export default function HostList() {
   }, []);
 
   const handleSubmit = async () => {
-    
-  const rideData = {
-    from,
-    to,
-    seats: parseInt(seats, 10),
-    cost: parseFloat(cost),
-    dateTime: date.toISOString(),  // ensure consistent format
-    prioritizeGroups,
-  };
-console.log('Selected date:', date.toISOString());
-  try {
-    const response = await fetch('http://localhost:5000/api/rides', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(rideData),
-    });
+    const user = auth.currentUser;
+    const token = await user.getIdToken(); // Get Firebase token
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Server responded with ${response.status}: ${errorText}`);
+    const rideData = {
+      from,
+      to,
+      seats: parseInt(seats),
+      cost: parseFloat(cost),
+      dateTime: date.toISOString(),
+      prioritizeGroups,
+    };
+
+    try {
+      const res = await fetch('http://localhost:5000/api/rides', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`, // important
+        },
+        body: JSON.stringify(rideData),
+      });
+
+      const result = await res.json();
+      console.log("Ride Created:", result);
+    } catch (err) {
+      console.error("Ride creation failed:", err);
     }
-
-    const result = await response.json();
-    console.log('Ride successfully created:', result);
-    setConfirmVisible(false);
-    // Optionally clear form or navigate
-    // router.push('/confirmation');  // if you have a confirmation screen
-  } catch (error) {
-    console.error('Error creating ride:', error.message);
-    // Optionally show user-friendly error message
-  }
-};
+  };
 
   const onChangeDate = (event, selectedDate) => {
     setShowDatePicker(Platform.OS === 'ios');
