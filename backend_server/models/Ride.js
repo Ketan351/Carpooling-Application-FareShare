@@ -1,0 +1,15 @@
+const mongoose = require('mongoose');
+
+const rideSchema = new mongoose.Schema({
+  from: { type: String, required: true },
+  to: { type: String, required: true },
+  cost: { type: Number, required: true },
+  dateTime: { type: Date, required: true },
+  driverID: { type: mongoose.Schema.Types.ObjectId, ref: 'Driver', required: true },
+  seats: { type: Number, required: true }, //added
+  passengers: [{ userID: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, otp: { type: String, select: false } }],
+  driverValidationOTPs: [{ userID: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, otp: { type: String, select: false } }], //CHANGED IT HERE 
+  status: { type: String, enum: ['pending','ongoing','completed','cancelled'], default: 'pending' }
+}, { timestamps: true });
+
+module.exports = mongoose.model('Ride', rideSchema);

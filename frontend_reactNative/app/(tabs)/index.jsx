@@ -1,0 +1,284 @@
+import { View, Image, Text, ImageBackground, ScrollView, FlatList, TouchableOpacity, StyleSheet, Pressable} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import bg_image from '../../assets/images/fareshare/home_bg.png';
+import { SHARED, COLORS } from '../styles/global.jsx';
+import { auth } from '../firebaseConfig';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { useState, useEffect } from 'react';
+import { Feather } from '@expo/vector-icons';
+
+export default function HomeScreen() {
+  const groups = [
+    //Sample groups data
+    { groupID: '1', groupName: 'Team Purple', groupColor: '#8338EC' },
+    { groupID: '2', groupName: 'Cool Blue', groupColor: '#0BC2DE' },
+    { groupID: '3', groupName: 'Green Gang', groupColor: '#06D6A0' },
+    { groupID: '4', groupName: 'Red Rangers', groupColor: '#EF476F' },
+    { groupID: '5', groupName: 'Green Gang', groupColor: '#06D6A0' },
+    { groupID: '6', groupName: 'Red Rangers', groupColor: '#EF476F' },
+    { groupID: '7', groupName: 'Orange Army', groupColor: '#FB8500' },
+    { groupID: '8', groupName: 'Team Purple', groupColor: '#8338EC' },
+    { groupID: '9', groupName: 'Orange Army', groupColor: '#FB8500' },
+    { groupID: '10', groupName: 'Cool Blue', groupColor: '#0BC2DE' },
+  ];
+
+  const recentRides = [ // Sample recent rides data
+    { id: '1', from: 'Auckland', to: 'Rangitoto', driver: 'Paul', car: 'Toyota Prius' },
+    { id: '2', from: 'Britomart', to: 'Britain', driver: 'Jenna', car: 'Audi R8' },
+    { id: '3', from: 'Albert Park', to: 'Cape North', driver: 'Dave', car: 'Honda Civic' },
+  ];
+
+  const router = useRouter();
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+    });
+    return () => unsubscribe(); // Clean up on unmount
+  }, []);
+
+  return (
+    <SafeAreaView style={SHARED.container}>
+      <TouchableOpacity onPress={() => router.push('/')}> 
+        <View style={SHARED.header}>
+          <Image source={require('@/assets/images/fareshare/logo.png')} style={SHARED.logoImage} />
+          <Text style={SHARED.logoText}>FareShare</Text>
+
+          <View style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {user ? (
+              <>
+                <Text style={{ color: '#fff', fontWeight: 'bold', marginRight: 4 }}>
+                  {user.email.split('@')[0]}
+                </Text>
+                <TouchableOpacity onPress={() => signOut(auth)}>
+                  <Feather name="log-out" size={22} color="black" />
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity onPress={() => router.push('/login')}>
+                  <Feather name="log-in" size={22} color="black" />
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => router.push('/register')}>
+                  <Feather name="user-plus" size={22} color="black" />
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        </View>
+      </TouchableOpacity>
+
+      <ScrollView>
+        {/* Main title section */}
+        <View style={styles.titleWrapper}>
+          <ImageBackground
+            source={bg_image}
+            resizeMode="cover"
+            style={styles.background}
+          > 
+            <View style={styles.overlay} />
+            <View style={styles.titleSection}>
+              <Text style={styles.mainTitle}>Where you wanna go?</Text>
+              <Text style={styles.subtitle}>
+                Invite others, Share the Journey, Share the price!
+              </Text>
+              <View style={styles.buttonContainer}>
+                <TouchableOpacity style={styles.button} onPress={() => router.push('/ride')}>
+                  <Text style={styles.buttonText}>Ride</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.button} onPress={() => router.push('/host')}>
+                  <Text style={styles.buttonText}>Host</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </ImageBackground>
+        </View>
+
+
+        {/* Groups Grid */}
+        <View style={styles.groupsSection}>
+          <Text style={styles.sectionTitle}>Groups:</Text>
+          <View style={styles.grid}>
+            {groups.map((group, idx) => (
+              <View key={idx} style={[styles.gridItem, { backgroundColor: group.groupColor }]}>
+                <TouchableOpacity
+                  style={styles.gridButton}
+                  onPress={() => router.push('/groups')} //TODO: Update with actual API
+                >
+                  <Text style={styles.groupText}>{group.groupName}</Text>
+                </TouchableOpacity>
+
+              </View>
+            ))}
+          </View>
+        </View>
+
+
+        {/* Recent Rides */}
+        <View style={styles.ridesSection}>
+          <Text style={styles.sectionTitle}>Recent rides:</Text>
+          <FlatList
+            horizontal
+            data={recentRides}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => ( //TODO: Link to ride API
+              <TouchableOpacity style={styles.rideCard} onPress={() => {router.push('/ride_status')}}> 
+                <Text>From: {item.from}</Text>
+                <Text>To: {item.to}</Text>
+                <View style={styles.driverInfo}>
+                  <Image
+                    source={require('@/assets/images/fareshare/default_icon.png')}
+                    style={styles.driverImage}
+                  />
+                  <Text style={styles.driverName}>{item.driver}</Text>
+                </View>
+                <Text style={styles.carDetails}>Car Details: {item.car}</Text>
+              </TouchableOpacity>
+            )}
+            showsHorizontalScrollIndicator={false}
+          />
+          </View>
+
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  titleWrapper: {
+    paddingHorizontal: 16,
+  },
+  background: {
+    width: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 10,
+    overflow: 'hidden',
+    position: 'relative',
+    marginTop: 10,
+  },
+  imageStyle: {
+    borderRadius: 10,
+  },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(180, 231, 255, 0.56)',
+    zIndex: 1,
+  },
+  titleSection: {
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: '12%',
+    zIndex: 2, 
+  },  
+  mainTitle: {
+    color: 'white',
+    fontSize: 34,
+    fontWeight: 'bold',
+  },
+  subtitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  buttonContainer: {
+    flexDirection: 'column',
+    gap: 20,
+    justifyContent: 'center',
+    marginTop: 10,
+    width: 200,
+  },
+  button: {
+    backgroundColor: '#2196F3',
+    paddingVertical: 17,
+    paddingHorizontal: 30,
+    borderRadius: 8,
+  },
+  buttonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: 'bold',
+    textAlign: 'center',
+  },  
+  groupsSection: {
+    paddingHorizontal: 16,
+    marginVertical: 20,
+  },
+  sectionTitle: {
+    fontSize: 30,
+    fontWeight: 'bold',
+    marginBottom: 10,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  gridItem: {
+    width: '22%',
+    aspectRatio: 1.5,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  gridButton: {
+    flex: 1,
+    width: '95%',
+    height: '90%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 8,
+  },
+  groupText: {
+  flexShrink: 1,
+  flexWrap: 'wrap',
+  textAlign: 'center',
+  color: '#fff',
+  fontSize: 18,
+  fontWeight: 'bold',
+},
+  ridesSection: {
+    paddingHorizontal: 16,
+    marginVertical: 40,
+  },
+  rideCard: {
+    width: 300,
+    height: 180,
+    borderWidth: 3,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    padding: 15,
+    marginRight: 12,
+    justifyContent: 'space-between',
+  },
+  driverInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8, 
+  },
+  driverImage: {
+    width: 35, 
+    height: 35, 
+    borderRadius: 17.5, 
+    marginRight: 10,
+  },
+  driverName: {
+    fontWeight: 'bold',
+    fontSize: 18, 
+  },
+  carDetails: {
+    fontSize: 14, 
+    color: 'gray',
+    marginTop: 5,
+  },
+});
+

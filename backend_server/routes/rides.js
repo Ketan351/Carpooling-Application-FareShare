@@ -1,0 +1,13 @@
+const router = require('express').Router();
+const auth = require('../middlewares/authMiddleware');
+const rc = require('../controllers/rideController');
+
+router.post('/', auth, rc.createRide);
+router.get('/', auth, rc.searchRides);
+router.post('/:rideId/book', auth, rc.bookRide);
+router.post('/:rideId/validate', auth, rc.validateBoarding);
+router.post('/:rideId/complete', auth, rc.completeRide);
+router.post('/:rideId/cancel', auth, rc.cancelRide);
+router.post('/:rideId/unbook', auth, rc.unbookRide)
+
+module.exports = router;
