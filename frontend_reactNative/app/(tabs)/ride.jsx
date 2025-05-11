@@ -9,148 +9,41 @@ import { auth } from '../firebaseConfig';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { Feather } from '@expo/vector-icons';
 
-const rides = [ //sample data
-    {
-        _id: '1', // In a real scenario, MongoDB would generate this
-        from: 'Auckland',
-        to: 'Wellington',
-        cost: 50,
-        dateTime: '2025-03-23T14:30:00.000Z', // March 23, 2025 at 2:30 PM UTC
-        driverID: 'driverA_id', // Replace with actual driver ObjectId
-        passengers: [],
-        driverValidationOTPs: [],
-        status: 'pending',
-        driverName: 'Driver Name A', // Added for display in the list
-        carName: 'Car Name',       // Added for display in the list
-        image: require('@/assets/images/fareshare/default_icon.png'), // Kept for image
-        seats: 4,                 // Kept for seats
-    },
-    {
-        _id: '2',
-        from: 'Hamilton',
-        to: 'Tauranga',
-        cost: 30,
-        dateTime: '2025-03-24T14:25:00.000Z', // March 24, 2025 at 2:25 PM UTC
-        driverID: 'driverB_id',
-        passengers: [],
-        driverValidationOTPs: [],
-        status: 'pending',
-        driverName: 'Driver Name B',
-        carName: 'Another Car',
-        image: require('@/assets/images/fareshare/default_icon.png'),
-        seats: 1,
-    },
-    {
-        _id: '3',
-        from: 'Rotorua',
-        to: 'Taupo',
-        cost: 25,
-        dateTime: '2025-03-25T14:36:00.000Z', // March 25, 2025 at 2:36 PM UTC
-        driverID: 'driverC_id',
-        passengers: [],
-        driverValidationOTPs: [],
-        status: 'pending',
-        driverName: 'Driver Name C',
-        carName: 'Yet Another Car',
-        image: require('@/assets/images/fareshare/default_icon.png'),
-        seats: 4,
-    },
-    {
-        _id: '4',
-        from: 'Palmerston North',
-        to: 'Napier',
-        cost: 40,
-        dateTime: '2025-03-26T14:30:00.000Z', // March 26, 2025 at 2:30 PM UTC
-        driverID: 'driverD_id',
-        passengers: [],
-        driverValidationOTPs: [],
-        status: 'pending',
-        driverName: 'Driver Name D',
-        carName: 'Spacious Van',
-        image: require('@/assets/images/fareshare/default_icon.png'),
-        seats: 5,
-    },
-    {
-        _id: '5',
-        from: 'Wellington',
-        to: 'Nelson',
-        cost: 60,
-        dateTime: '2025-03-23T14:20:00.000Z', // March 23, 2025 at 2:20 PM UTC
-        driverID: 'driverE_id',
-        passengers: [],
-        driverValidationOTPs: [],
-        status: 'pending',
-        driverName: 'Driver Name E',
-        carName: 'Comfort Cruiser',
-        image: require('@/assets/images/fareshare/default_icon.png'),
-        seats: 3,
-    },
-    
-    {
-        _id: '6',
-        from: 'Rotorua',
-        to: 'Taupo',
-        cost: 25,
-        dateTime: '2025-03-25T14:36:00.000Z', // March 25, 2025 at 2:36 PM UTC
-        driverID: 'driverF_id',
-        passengers: [],
-        driverValidationOTPs: [],
-        status: 'pending',
-        driverName: 'Driver Name F',
-        carName: 'Yet Another Car',
-        image: require('@/assets/images/fareshare/default_icon.png'),
-        seats: 4,
-    },
-    {
-        _id: '7',
-        from: 'Palmerston North',
-        to: 'Napier',
-        cost: 40,
-        dateTime: '2025-03-26T14:30:00.000Z', // March 26, 2025 at 2:30 PM UTC
-        driverID: 'driverG_id',
-        passengers: [],
-        driverValidationOTPs: [],
-        status: 'pending',
-        driverName: 'Driver Name G',
-        carName: 'Spacious Van',
-        image: require('@/assets/images/fareshare/default_icon.png'),
-        seats: 5,
-    },
-    {
-        _id: '8',
-        from: 'Wellington',
-        to: 'Nelson',
-        cost: 60,
-        dateTime: '2025-03-23T14:20:00.000Z', // March 23, 2025 at 2:20 PM UTC
-        driverID: 'driverH_id',
-        passengers: [],
-        driverValidationOTPs: [],
-        status: 'pending',
-        driverName: 'Driver Name H',
-        carName: 'Comfort Cruiser',
-        image: require('@/assets/images/fareshare/default_icon.png'),
-        seats: 3,
-    },
-];
-
 export default function RideList() {
     const [from, setFrom] = useState('');
     const [to, setTo] = useState('');
     const [seats, setSeats] = useState('');
     const [date, setDate] = useState(new Date());
-    const [filteredRides, setFilteredRides] = useState(rides);
+    const [filteredRides, setFilteredRides] = useState([]);
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [showTimePicker, setShowTimePicker] = useState(false);
     const [showSearch, setShowSearch] = useState(false);
     const router = useRouter();
     const [user, setUser] = useState(null);
+    const [allRides, setAllRides] = useState([]);
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-        setUser(currentUser);
+        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+            setUser(currentUser);
+            if (currentUser) {
+                const token = await currentUser.getIdToken();
+                try {
+                    const res = await fetch('http://localhost:5000/api/rides', {
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        }
+                    });
+                    const data = await res.json();
+                    setAllRides(data);
+                    setFilteredRides(data); 
+                } catch (error) {
+                    console.error("Error fetching rides:", error);
+                }
+            }
         });
         return () => unsubscribe(); // Clean up on unmount
     }, []);
+
 
     const handleSearch = () => {
         const selectedDate = new Date(date);
@@ -158,14 +51,13 @@ export default function RideList() {
         threeDaysLater.setDate(selectedDate.getDate() + 3);
         threeDaysLater.setHours(23, 59, 59, 999); // Set to the very end of the third day
 
-        const newFiltered = rides.filter(ride => {
+        const newFiltered = allRides.filter(ride => {
             const rideDateTime = new Date(ride.dateTime);
-
             const isWithinNextThreeDays =
                 rideDateTime >= selectedDate && rideDateTime <= threeDaysLater;
 
-            const fromMatch = !from || ride.from.toLowerCase().trim().includes(from.toLowerCase().trim());
-            const toMatch = !to || ride.to.toLowerCase().trim().includes(to.toLowerCase().trim());
+            const fromMatch = !from || ride.from?.toLowerCase().includes(from.toLowerCase());
+            const toMatch = !to || ride.to?.toLowerCase().includes(to.toLowerCase());
             const seatMatch = seats ? ride.seats >= parseInt(seats) : true;
 
             return fromMatch && toMatch && seatMatch && isWithinNextThreeDays;
@@ -341,20 +233,28 @@ export default function RideList() {
                     contentContainerStyle={styles.list}
                     renderItem={({ item }) => (
                         <TouchableOpacity style={styles.card}>
-                            {/* <Image source={{ uri: item.image }} style={styles.driverImage} /> Use this when connecting to DB*/}
-                            <Image source={item.image} style={styles.driverImage} />
-                            <View style={styles.info}>
-                                <Text style={styles.driverName}>{item.driverName}</Text>
-                                <Text style={styles.carName}>{item.carName}</Text>
-                                <Text style={styles.time}>Drives on {new Date(item.dateTime).toLocaleString()}</Text>
-                            </View>
-                            <View style={styles.meta}>
-                                <Text style={styles.seats}>Seats Open: {item.seats}</Text>
-                                <Text style={styles.price}>NZ$ {item.cost}</Text>
-                            </View>
+                        <Image source={require('@/assets/images/fareshare/logo.png')} style={styles.driverImage} />
+                        <View style={styles.info}>
+                            <Text style={styles.driverName}>
+                            {item.driverID?.userID
+                                ? `${item.driverID.userID.firstName} ${item.driverID.userID.lastName}`
+                                : 'Unknown Driver'}
+                            </Text>
+                            <Text style={styles.routeText}>From: {item.from}</Text>
+                            <Text style={styles.routeText}>To: {item.to}</Text>
+                            <Text style={styles.carName}>{item.driverID?.carName}</Text>
+                            <Text style={styles.time}>
+                            Drives on {new Date(item.dateTime).toLocaleString()}
+                            </Text>
+                        </View>
+
+                        <View style={styles.meta}>
+                            <Text style={styles.seats}>Seats Open: {item.seats}</Text>
+                            <Text style={styles.price}>NZ$ {item.cost}</Text>
+                        </View>
                         </TouchableOpacity>
                     )}
-                />
+                    />
             </LinearGradient>
         </SafeAreaView>
     );
@@ -480,6 +380,11 @@ const styles = StyleSheet.create({
     },
     meta: {
         alignItems: 'flex-end',
+    },
+    routeText: {
+        fontSize: 14,
+        color: '#555',
+        marginTop: 4,
     },
     seats: {
         fontSize: 12,

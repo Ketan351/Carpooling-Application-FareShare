@@ -1,5 +1,5 @@
 import { TouchableOpacity, SafeAreaView, View, Text, FlatList, TextInput, Image, StyleSheet } from 'react-native';
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { SHARED, COLORS } from '../styles/global.jsx';
