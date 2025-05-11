@@ -11,8 +11,6 @@ const User = require('../models/User');
 exports.createRide = async (req, res, next) => {
   try {
 
-    req.user = {"uid" : "682002d78f30b5d62211e237"}; // DONT ADD IN PROD - JUST FOR TESTING
-
     const driver = await Driver.findOne({ userID: req.user.uid });
     if (!driver) return res.status(403).json({ message: 'Not a driver' });
    
@@ -82,8 +80,6 @@ exports.searchRides = async (req, res, next) => {
 exports.bookRide = async (req, res, next) => {
   try {
 
-    req.user = {"uid" : "682002d78f30b5d62211e238"}; // DONT ADD IN PROD - JUST FOR TESTING
-
     const ride = await Ride.findById(req.params.rideId);
     if (!ride || ride.status !== 'pending') return res.status(400).json({ message: 'Ride not available' });
 
@@ -121,8 +117,6 @@ exports.bookRide = async (req, res, next) => {
 
 // Validate boarding
 exports.validateBoarding = async (req, res, next) => {
-
-  req.user = {"uid" : "682002d78f30b5d62211e237"}; // DONT ADD IN PROD - JUST FOR TESTING
 
   try {
     const ride = await Ride.findById(req.params.rideId).select('+driverValidationOTPs.otp +passengers.otp');
@@ -164,8 +158,6 @@ exports.validateBoarding = async (req, res, next) => {
 exports.completeRide = async (req, res, next) => {
   try {
 
-    req.user = {"uid" : "682002d78f30b5d62211e236"}; // DONT ADD IN PROD - JUST FOR TESTING
-
     const ride = await Ride.findById(req.params.rideId).populate('driverID');
     if (!ride) return res.status(404).json({ message: 'Ride not found' });
     if (ride.driverID.userID.toString() !== req.user.uid) {
@@ -193,8 +185,6 @@ exports.completeRide = async (req, res, next) => {
 exports.cancelRide = async (req, res, next) => {
   try {
 
-    req.user = {"uid" : "682002d78f30b5d62211e237"}; // DONT ADD IN PROD - JUST FOR TESTING
-
     const ride = await Ride.findById(req.params.rideId).populate('driverID');
     if (!ride) return res.status(404).json({ message: 'Ride not found' });
     if (ride.driverID.userID.toString() !== req.user.uid) {
@@ -218,8 +208,6 @@ exports.cancelRide = async (req, res, next) => {
 // Unbook ride
 exports.unbookRide = async (req, res, next) => {
   try {
-
-    req.user = {"uid" : "682002d78f30b5d62211e238"}; // DONT ADD IN PROD - JUST FOR TESTING
 
     const ride = await Ride.findById(req.params.rideId);
     if (!ride || ride.status !== 'pending') return res.status(400).json({ message: 'Ride not available' });
