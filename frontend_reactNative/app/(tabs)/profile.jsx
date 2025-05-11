@@ -26,6 +26,19 @@ export default function Profile() {
   const [carName, setCarName] = useState('');
   const [seats, setSeats] = useState('');
 
+  const refreshUserData = async () => {
+    try {
+      const token = await user.getIdToken(true); // Force refresh token
+      const res = await fetch('http://localhost:5000/api/users/me', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      setUserData(data);
+    } catch (err) {
+      console.error('Error refreshing user data:', err);
+    }
+  };
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);

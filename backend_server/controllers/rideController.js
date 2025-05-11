@@ -11,10 +11,12 @@ const User = require('../models/User');
 exports.createRide = async (req, res, next) => {
   try {
 
-    const driver = await Driver.findOne({ userID: req.user.uid });
+    const user = await User.findOne({ firebaseUID: req.user.uid });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    const driver = await Driver.findOne({ userID: user._id });
     if (!driver) return res.status(403).json({ message: 'Not a driver' });
-   
-    const user = await User.findById(driver.userID);
+
     if (!user || user.licenseValidated == false || !driver.licenseNo || !driver.carName) {
       return res.status(403).json({message: 'Cannot create the ride as missing license validation or car details'});
     }
