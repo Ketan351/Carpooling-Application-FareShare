@@ -18,18 +18,15 @@ export default function HomeScreen() {
     { groupID: '5', groupName: 'Green Gang', groupColor: '#06D6A0' },
     { groupID: '6', groupName: 'Red Rangers', groupColor: '#EF476F' },
     { groupID: '7', groupName: 'Orange Army', groupColor: '#FB8500' },
-    { groupID: '8', groupName: 'Team Purple', groupColor: '#8338EC' },
-    { groupID: '9', groupName: 'Orange Army', groupColor: '#FB8500' },
-    { groupID: '10', groupName: 'Cool Blue', groupColor: '#0BC2DE' },
-  ];
-
+  ]
+  
   const recentRides = [ // Sample recent rides data
     { id: '1', from: 'Auckland', to: 'Rangitoto', driver: 'Paul', car: 'Toyota Prius' },
     { id: '2', from: 'Britomart', to: 'Britain', driver: 'Jenna', car: 'Audi R8' },
     { id: '3', from: 'Albert Park', to: 'Cape North', driver: 'Dave', car: 'Honda Civic' },
   ];
-
   const router = useRouter();
+
   const [user, setUser] = useState(null);
 
   useEffect(() => {

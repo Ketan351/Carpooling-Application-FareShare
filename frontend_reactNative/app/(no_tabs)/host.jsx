@@ -1,6 +1,6 @@
 import { StyleSheet, SafeAreaView, TouchableOpacity, View, Text, Image, TextInput, Platform, ScrollView, Modal, Switch } from 'react-native';
 import { useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useRouter, useEffect } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { SHARED, COLORS } from '../styles/global.jsx';
 import { LinearGradient } from 'expo-linear-gradient';
