@@ -1,5 +1,16 @@
+// app/(no_tabs)/register.jsx
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert, StyleSheet, SafeAreaView, ScrollView } from 'react-native';
+import {
+  SafeAreaView,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  Alert,
+  StyleSheet,
+  ToastAndroid,
+  Platform,
+} from 'react-native';
 import { auth } from '../firebaseConfig';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { useRouter } from 'expo-router';
@@ -12,18 +23,43 @@ export default function RegisterScreen() {
   const [phone, setPhone] = useState('');
   const router = useRouter();
 
+  // cross‐platform popup
+  const showPopup = (msg) => {
+    if (Platform.OS === 'android') {
+      ToastAndroid.show(msg, ToastAndroid.SHORT);
+    } else if (Platform.OS === 'web') {
+      window.alert(msg);
+    } else {
+      Alert.alert(msg);
+    }
+  };
+
+  const validatePassword = (pwd) => {
+    // at least 6 chars, 1 uppercase, 1 lowercase, 1 number, 1 special
+    const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{6,}$/;
+    return regex.test(pwd);
+  };
+
   const handleRegister = async () => {
+    if (!validatePassword(password)) {
+      showPopup(
+        'Invalid password - must be ≥6 chars, include uppercase, lowercase, number & special character.'
+      );
+      return;
+    }
+
     try {
-      await createUserWithEmailAndPassword(auth, email, password);
+      await createUserWithEmailAndPassword(auth, email.trim(), password);
       const user = auth.currentUser;
-      const token = await user.getIdToken(); 
+      const token = await user.getIdToken();
       const uid = user.uid;
 
+      // your existing backend call - connects only web app to backend, need to see how to connect android and ios to backend
       await fetch('http://localhost:5000/api/users', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           firebaseUID: uid,
@@ -35,15 +71,19 @@ export default function RegisterScreen() {
           reviewScoreUser: 0,
           totalReviews: 0,
           wallet: 0,
-          licenseValidated: false
-        })
+          licenseValidated: false,
+        }),
       });
 
-      Alert.alert('Registration Successful');
-      router.replace('/');
+      showPopup('Registration Successful');
+      router.replace('/(tabs)');
     } catch (error) {
       console.error('Registration Error:', error);
-      Alert.alert('Registration Failed', error.message);
+      if (error.code === 'auth/email-already-in-use') {
+        showPopup('This email is already registered.');
+      } else {
+        showPopup(`Registration Failed: ${error.message}`);
+      }
     }
   };
 
@@ -51,50 +91,43 @@ export default function RegisterScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
         <Text style={styles.title}>Create an Account</Text>
-
         <TextInput
           style={styles.input}
           placeholder="First Name"
-          onChangeText={setFirstName}
           value={firstName}
+          onChangeText={setFirstName}
         />
-
         <TextInput
           style={styles.input}
           placeholder="Last Name"
-          onChangeText={setLastName}
           value={lastName}
+          onChangeText={setLastName}
         />
-
         <TextInput
           style={styles.input}
           placeholder="Phone Number"
           keyboardType="phone-pad"
-          onChangeText={setPhone}
           value={phone}
+          onChangeText={setPhone}
         />
-
         <TextInput
           style={styles.input}
           placeholder="Email"
           autoCapitalize="none"
-          onChangeText={setEmail}
-          value={email}
           keyboardType="email-address"
+          value={email}
+          onChangeText={setEmail}
         />
-
         <TextInput
           style={styles.input}
-          placeholder="Password (min 6 chars)"
+          placeholder="Password"
           secureTextEntry
-          onChangeText={setPassword}
           value={password}
+          onChangeText={setPassword}
         />
-
         <TouchableOpacity style={styles.button} onPress={handleRegister}>
           <Text style={styles.buttonText}>Sign Up</Text>
         </TouchableOpacity>
-
         <TouchableOpacity onPress={() => router.push('/login')}>
           <Text style={styles.link}>Already have an account? Log in</Text>
         </TouchableOpacity>
@@ -132,13 +165,14 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: '#fff',
-    fontWeight: 'bold',
     fontSize: 16,
+    fontWeight: 'bold',
   },
   link: {
     color: '#8338EC',
     textAlign: 'center',
-    fontSize: 14,
     marginTop: 10,
+    fontSize: 14,
   },
 });
+//End of file
