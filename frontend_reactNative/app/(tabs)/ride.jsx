@@ -1,4 +1,4 @@
-import { View, Image, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, Platform } from 'react-native';
+import { View, Image, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, Platform, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'expo-router';
@@ -18,6 +18,8 @@ export default function RideList() {
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [showTimePicker, setShowTimePicker] = useState(false);
     const [showSearch, setShowSearch] = useState(false);
+    const [modalVisible, setModalVisible] = useState(false);
+    const [selectedRide, setSelectedRide] = useState(null);
     const router = useRouter();
     const [user, setUser] = useState(null);
     const [allRides, setAllRides] = useState([]);
@@ -44,6 +46,29 @@ export default function RideList() {
         return () => unsubscribe(); // Clean up on unmount
     }, []);
 
+    const handleConfirm = async () => {
+        if (!user) {
+            setModalVisible(false);
+            return router.push('/login');
+        }
+        const token = await user.getIdToken();
+        try {
+            const res = await fetch(`http://localhost:5000/api/rides/${selectedRide._id}/book`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ passenger: user.uid })
+            });
+            if (!res.ok) throw new Error('Booking failed');
+        } catch (error) {
+            console.error('Error confirming ride:', error);
+        } finally {
+            setModalVisible(false);
+            router.push('/ride_status');
+        }
+    };
 
     const handleSearch = () => {
         const selectedDate = new Date(date);
@@ -232,29 +257,49 @@ export default function RideList() {
                     keyExtractor={(item) => item._id}
                     contentContainerStyle={styles.list}
                     renderItem={({ item }) => (
-                        <TouchableOpacity style={styles.card}>
-                        <Image source={require('@/assets/images/fareshare/logo.png')} style={styles.driverImage} />
-                        <View style={styles.info}>
-                            <Text style={styles.driverName}>
-                            {item.driverID?.userID
-                                ? `${item.driverID.userID.firstName} ${item.driverID.userID.lastName}`
-                                : 'Unknown Driver'}
-                            </Text>
-                            <Text style={styles.routeText}>From: {item.from}</Text>
-                            <Text style={styles.routeText}>To: {item.to}</Text>
-                            <Text style={styles.carName}>{item.driverID?.carName}</Text>
-                            <Text style={styles.time}>
-                            Drives on {new Date(item.dateTime).toLocaleString()}
-                            </Text>
-                        </View>
+                        <TouchableOpacity style={styles.card}
+                            onPress={() => { setSelectedRide(item); setModalVisible(true); }}>
+                            <Image source={require('@/assets/images/fareshare/logo.png')} style={styles.driverImage} />
+                            <View style={styles.info}>
+                                <Text style={styles.driverName}>
+                                {item.driverID?.userID
+                                    ? `${item.driverID.userID.firstName} ${item.driverID.userID.lastName}`
+                                    : 'Unknown Driver'}
+                                </Text>
+                                <Text style={styles.routeText}>From: {item.from}</Text>
+                                <Text style={styles.routeText}>To: {item.to}</Text>
+                                <Text style={styles.carName}>{item.driverID?.carName}</Text>
+                                <Text style={styles.time}>
+                                Drives on {new Date(item.dateTime).toLocaleString()}
+                                </Text>
+                            </View>
 
-                        <View style={styles.meta}>
-                            <Text style={styles.seats}>Seats Open: {item.seats}</Text>
-                            <Text style={styles.price}>NZ$ {item.cost}</Text>
-                        </View>
+                            <View style={styles.meta}>
+                                <Text style={styles.seats}>Seats Open: {item.seats}</Text>
+                                <Text style={styles.price}>NZ$ {item.cost}</Text>
+                            </View>
                         </TouchableOpacity>
                     )}
                     />
+
+                <Modal visible={modalVisible} transparent animationType="slide">
+                    <View style={styles.modalContainer}>
+                        <View style={styles.modalContent}>
+                            <Text style={styles.modalTitle}>Confirm Ride</Text>
+                            <Text style={styles.modalMessage}>
+                                Do you want to confirm the ride from {selectedRide?.from} to {selectedRide?.to}?
+                            </Text>
+                            <View style={styles.modalButtons}>
+                                <TouchableOpacity style={styles.modalButton} onPress={() => setModalVisible(false)}>
+                                    <Text style={{ fontSize: 20 }}>No</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={[styles.modalButton, styles.modalConfirmButton]} onPress={handleConfirm}>
+                                    <Text style={styles.modalConfirmText}>Yes</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </View>
+                </Modal>
             </LinearGradient>
         </SafeAreaView>
     );
@@ -407,5 +452,43 @@ const styles = StyleSheet.create({
         color: 'white',
         fontSize: 16,
         fontWeight: 'bold',
+    },
+    modalContainer: { 
+        flex: 1, 
+        justifyContent: 'center', 
+        alignItems: 'center', 
+        backgroundColor: 'rgba(0,0,0,0.5)' 
+    },
+    modalContent: { 
+        width: '80%', 
+        backgroundColor: '#fff', 
+        padding: 20, 
+        borderRadius: 10 
+    },
+    modalTitle: { 
+        fontSize: 18, 
+        fontWeight: 'bold', 
+        marginBottom: 10 
+    },
+    modalMessage: { 
+        fontSize: 16 
+    },
+    modalButtons: { 
+        flexDirection: 'row', 
+        justifyContent: 'flex-end', 
+        marginTop: 20,
+    },
+    modalButton: { 
+        paddingHorizontal: 30,
+        paddingVertical: 15,
+    },
+    modalConfirmButton: { 
+        marginLeft: 10, 
+        backgroundColor: '#0BC2DE', 
+        borderRadius: 5,
+    },
+    modalConfirmText: { 
+        color: '#fff',
+        fontSize: 20,
     },
 });

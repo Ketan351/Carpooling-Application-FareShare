@@ -65,56 +65,59 @@ exports.searchRides = async (req, res, next) => {
 };
 
 
-/*exports.searchRides = async (req, res, next) => {
+exports.getRideById = async (req, res, next) => {
   try {
-    const { from, to, date } = req.query;
-    const dt = new Date(date);
-    const rides = await Ride.find({
-      from, to,
-      dateTime: { $gte: dt, $lt: new Date(dt.getTime()+86400000) },
-      status: 'pending'
-    }).populate('driverID');
-    res.json(rides);
-  } catch (err) { next(err); }
-}; */
+    const ride = await Ride.findById(req.params.rideId)
+      .populate({
+        path: 'driverID',
+        select: 'carName userID',
+        populate: { path: 'userID', select: 'firstName lastName' }
+      })
+      .populate('passengers.userID', 'firstName lastName');
+    if (!ride) return res.status(404).json({ message: 'Ride not found' });
+    res.json(ride);
+  } catch (err) {
+    next(err);
+  }
+};
 
-// Book a ride
 exports.bookRide = async (req, res, next) => {
   try {
+    const user = await User.findOne({ firebaseUID: req.user.uid });
+    if (!user) return res.status(404).json({ message: 'User not found' });
 
     const ride = await Ride.findById(req.params.rideId);
-    if (!ride || ride.status !== 'pending') return res.status(400).json({ message: 'Ride not available' });
+    if (!ride || ride.status !== 'pending')
+      return res.status(400).json({ message: 'Ride not available' });
 
-    if (ride.seats <= 0) {return res.status(400).json({ message: 'No seats available for this ride' });}
+    if (ride.seats <= 0)
+      return res.status(400).json({ message: 'No seats available' });
 
     const driver = await Driver.findById(ride.driverID);
-    if (driver && driver.userID.toString() === req.user.uid) {
-      return res.status(400).json({ message: 'Driver cannot book their own ride' });
-    }
+    if (driver.userID.equals(user._id))
+      return res.status(400).json({ message: 'Driver cannot book own ride' });
 
-    const alreadyBooked = ride.passengers.find(p => p.userID.toString() === req.user.uid);
-    if (alreadyBooked) {
-      return res.status(400).json({ message: 'User has already booked this ride' });
-    }
+    if (ride.passengers.some(p => p.userID.equals(user._id)))
+      return res.status(400).json({ message: 'Already booked' });
 
-    const otp = Math.floor(100000 + Math.random()*900000).toString(); 
-
-    const driverUser = await User.findById(driver.userID);
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
     await RideHistory.create({
-      userID: req.user.uid,
-      rideID: ride._id,
-      driverName: `${driverUser.firstName} ${driverUser.lastName}`,
-      message: 'Ride booked'
+      userID:   user._id,
+      rideID:   ride._id,
+      driverName: `${driver.userID.firstName} ${driver.userID.lastName}`,
+      message:  'Ride booked'
     });
-    
-    ride.passengers.push({ userID: req.user.uid, otp });
-    ride.driverValidationOTPs.push({ userID: req.user.uid, otp }); 
+
+    ride.passengers.push({ userID: user._id, otp });
+    ride.driverValidationOTPs.push({ userID: user._id, otp });
     ride.seats -= 1;
 
     await ride.save();
-
     res.json({ message: 'Ride booked, OTP generated' });
-  } catch (err) { next(err); }
+
+  } catch (err) {
+    next(err);
+  }
 };
 
 // Validate boarding
