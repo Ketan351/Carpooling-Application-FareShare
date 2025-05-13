@@ -1,4 +1,5 @@
 import { StyleSheet, SafeAreaView, TouchableOpacity, View, Text, Image, TextInput, Platform, ScrollView, Modal, Switch, Alert } from 'react-native';
+import { FlatList } from 'react-native';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -7,10 +8,19 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { auth } from '../firebaseConfig';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { Feather } from '@expo/vector-icons';
+import { fetchPlaceSuggestions } from '../utils/locationService.js';
+import MapboxGL from '@rnmapbox/maps';
+
+
+const GOOGLE_API_KEY = 'AIzaSyD5vXkD0-zzRqW1vBEMG2GrX_dltRG11vg';
 
 export default function HostList() {
   const [from, setFrom] = useState('');
+  const [fromSuggestions, setFromSuggestions] = useState([]);
+  const [fromcoordinates, setFromcoordinates] = useState(null);
   const [to, setTo] = useState('');
+  const [toSuggestions, setToSuggestions] = useState([]);
+  const [tocoordinates, setTocoordinates] = useState(null);
   const [cost, setCost] = useState('');
   const [seats, setSeats] = useState('');
   const [date, setDate] = useState(new Date());
@@ -18,6 +28,7 @@ export default function HostList() {
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [prioritizeGroups, setPrioritizeGroups] = useState(false);
+  const [driverId, setDriverId] = useState(null);
   const router = useRouter();
   const [user, setUser] = useState(null);
 
@@ -27,6 +38,50 @@ export default function HostList() {
     });
     return () => unsubscribe(); // Clean up on unmount
   }, []);
+
+  useEffect(() => {
+  const fetchDriverId = async () => {
+    if (!user) return;
+    try {
+      const res = await fetch(`http://localhost:5000/api/drivers/byUser/${user.uid}`);
+      const data = await res.json();
+      if (res.ok) {
+        setDriverId(data.driverId); // assuming backend returns { driverId }
+      } else {
+        console.error(data.message);
+      }
+    } catch (err) {
+      console.error("Failed to fetch driver ID", err);
+    }
+  };
+  fetchDriverId();
+}, [user]);
+
+useEffect(() => {
+  const delayDebounceFn = setTimeout(() => {
+    fetchPlaceSuggestions(from).then(setFromSuggestions);
+  }, 300); // debounce input
+  return () => clearTimeout(delayDebounceFn);
+}, [from]);
+
+useEffect(() => {
+  const delayDebounceFn = setTimeout(() => {
+    fetchPlaceSuggestions(to).then(setToSuggestions);
+  }, 300); // debounce input
+  return () => clearTimeout(delayDebounceFn);
+}, [to]);
+
+const handleFromSelect = (item) => {
+  setFrom(item.name);
+  setFromcoordinates(item.coordinates); // [lng, lat]
+  setFromSuggestions([]);
+};
+
+const handleToSelect = (item) => {
+  setTo(item.name);
+  setTocoordinates(item.coordinates);
+  setToSuggestions([]);
+};
 
   const handleSubmit = async () => {
     try {
@@ -44,6 +99,8 @@ export default function HostList() {
         seats: parseInt(seats),
         cost: parseFloat(cost),
         dateTime: date.toISOString(),
+        fromCoordinates: [fromcoordinates[0],fromcoordinates[1]], // [lng, lat]
+        toCoordinates: [tocoordinates[0],tocoordinates[1]],
         prioritizeGroups,
       };
 
@@ -65,8 +122,21 @@ export default function HostList() {
       }
 
       console.log("Ride Created:", result);
+      console.log('to Location:', to);
+    console.log('to Coordinates:', tocoordinates);
+    console.log('from Location:', from);
+    console.log('from Coordinates:', fromcoordinates);
+    
       Alert.alert("Success", "Your ride was hosted successfully!");
-      router.replace('/'); // or navigate elsewhere
+      //router.replace('/'); // or navigate elsewhere
+      router.push({
+  pathname: '/mapview',
+  params: {
+    from: JSON.stringify(fromcoordinates),
+    to: JSON.stringify(tocoordinates),
+    driverId: driverId,
+  }
+});
     } catch (err) {
       console.error("Ride creation error:", err);
       Alert.alert('Error', err.message || 'Something went wrong');
@@ -142,12 +212,42 @@ export default function HostList() {
                 value={from}
                 onChangeText={setFrom}
               />
+              
+             {fromSuggestions.length > 0 && (
+  <View style={styles.absoluteSuggestions}>
+    <FlatList
+      keyboardShouldPersistTaps="handled"
+      data={fromSuggestions}
+      keyExtractor={(item, index) => index.toString()}
+      renderItem={({ item }) => (
+        <TouchableOpacity
+          onPress={() => handleFromSelect(item)}
+        >
+          <Text style={styles.suggestion}>{item.name}</Text>
+        </TouchableOpacity>
+      )}
+    />
+  </View>
+)}
               <TextInput
                 style={styles.input}
                 placeholder="To (Destination)"
                 value={to}
                 onChangeText={setTo}
               />
+              {toSuggestions.length > 0 && (
+  <FlatList
+    data={toSuggestions}
+    keyExtractor={(item, index) => index.toString()}
+    renderItem={({ item }) => (
+      <TouchableOpacity onPress={() => {
+    setTimeout(() => handleToSelect(item), 50);
+  }}>
+        <Text style={styles.suggestion}>{item.name}</Text>
+      </TouchableOpacity>
+    )}
+  />
+)}
               <TextInput
                 style={styles.input}
                 placeholder="No. of seats"
@@ -274,6 +374,23 @@ const styles = StyleSheet.create({
         padding: 20, 
         borderRadius: 10 
     },
+    suggestion: {
+  padding: 8,
+  backgroundColor: '#f0f0f0',
+  borderBottomWidth: 1,
+  borderColor: '#ccc',
+},
+absoluteSuggestions: {
+  position: 'absolute',
+  top: 60, // adjust depending on input field position
+  left: 16,
+  right: 16,
+  backgroundColor: '#fff',
+  zIndex: 10,
+  elevation: 10,
+  borderRadius: 5,
+  maxHeight: 150,
+},
     title: { 
         fontSize: 24, 
         fontWeight: 'bold', 
