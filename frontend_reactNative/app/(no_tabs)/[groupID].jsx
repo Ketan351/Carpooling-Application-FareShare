@@ -3,10 +3,13 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { SHARED, COLORS } from '../styles/global.jsx';
-import { auth } from '../firebaseConfig';
+import { auth } from '../firebaseConfig.js';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 
+import { useLocalSearchParams } from 'expo-router';
 
+
+/*
 // Simulated MongoDB data
 const groupData = {
   groupID: '123',
@@ -18,10 +21,16 @@ const groupData = {
     { _id: '3', firstName: 'Bob', lastName: 'Johnson' },
   ],
 };
+*/
 
 export default function GroupPage() {
   const router = useRouter();
   const [user, setUser] = useState(null);
+  const [groupData, setGroupData] = useState(null);
+
+  const { groupID } = useLocalSearchParams();
+  console.log("Group ID:", groupID);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
@@ -35,15 +44,51 @@ export default function GroupPage() {
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [leaveModalVisible, setLeaveModalVisible] = useState(false);
   const [addModalVisible, setAddModalVisible] = useState(false);
-  const [newMemberPhone, setNewMemberPhone] = useState('');
+  const [newMemberEmail, setNewMemberEmail] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+
+  const [newMemberPhone, setNewMemberPhone] = useState(''); //delete
 
   const colorOptions = ['#8338EC', '#0BC2DE', '#06D6A0', '#FB8500', '#EF476F'];
 
-  useEffect(() => {
-    setUsers(groupData.users);
-    setGroupColor(groupData.groupColor);
-    setGroupName(groupData.groupName);
-  }, []);
+useEffect(() => {
+
+  if (!groupID) {
+    console.log("groupID is not defined");
+    setLoading(false);
+    return; 
+  }
+
+    const fetchGroupData = async () => {
+      try {
+        const token = await auth.currentUser.getIdToken();
+        const res = await fetch(`http://localhost:5000/api/groups/${groupID}`, {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+        const data = await res.json();
+        console.log("Group Data:", data);
+        if (data) {
+          setGroupData(data);
+          setUsers(data.users);
+          setGroupColor(data.groupColor || '#000000');
+          setGroupName(data.groupName || 'GroupName');
+        }
+      } catch (error) {
+        console.error('Failed to fetch group data', error);
+        setError(error.message);
+      }finally {
+      setLoading(false);}
+    };
+
+    fetchGroupData();
+  }, [groupID]);
+
 
   const renderUser = ({ item }) => (
     <View style={styles.userContainer}>
@@ -51,33 +96,81 @@ export default function GroupPage() {
     </View>
   );
 
-  const confirmLeaveGroup = () => {
-    console.log('User left group', groupData.groupID);
+
+  const handleSaveChanges = async () => {
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const res = await fetch(`http://localhost:5000/api/groups/${groupID}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        groupName,
+        groupColor,
+      }),
+    });
+
+    if (!res.ok) throw new Error('Failed to update group');
+
+    const updatedGroup = await res.json();
+    setGroupData(updatedGroup);
+    setUsers(updatedGroup.users);
+    setGroupColor(updatedGroup.groupColor);
+    setGroupName(updatedGroup.groupName);
+    setEditModalVisible(false); 
+  } catch (error) {
+    alert('Failed to save changes: ' + error.message);
+  }
+};
+
+
+const handleAddMember = async () => {
+  try {
+    const res = await fetch(`http://localhost:5000/api/groups/${groupID}/addUser`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization' : `Bearer ${await auth.currentUser.getIdToken()}`
+      },
+      body: JSON.stringify({
+        email: newMemberEmail,
+      }),
+    });
+    if (!res.ok) throw new Error();
+    const updatedGroup = await res.json();
+    setUsers(updatedGroup.users);
+    setAddModalVisible(false);
+    setNewMemberEmail('');
+  } catch (error) {
+    alert('Could not add that member.');
+  }
+};
+
+const confirmLeaveGroup = async () => {
+  try {
+    const userId = auth.currentUser.uid;
+    const res = await fetch(`http://localhost:5000/api/groups/${groupID}/removeUser`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${await auth.currentUser.getIdToken()}`
+      },
+      body: JSON.stringify({
+        groupId: groupData?._id,
+        userId, 
+      }),
+    });
+
+    if (!res.ok) throw new Error();
     setLeaveModalVisible(false);
-    router.push('index');
-  };
+    router.push('/');
+  } catch {
+    alert("Couldn't leave group");
+  }
+};
 
-  const handleSaveChanges = () => {
-    console.log('Group updated:', groupName, groupColor);
-    setEditModalVisible(false);
-  };
-
-  const handleAddMember = async () => {
-    try {
-      const res = await fetch(`https://your-api.com/api/groups/${groupData.groupID}/add-member`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: newMemberPhone }),
-      });
-      if (!res.ok) throw new Error();
-      const addedUser = await res.json();
-      setUsers(prev => [...prev, addedUser]);
-      setAddModalVisible(false);
-      setNewMemberPhone('');
-    } catch {
-      alert('Could not add that member.');
-    }
-  };
 
   return (
     <SafeAreaView style={SHARED.container}>
@@ -110,6 +203,15 @@ export default function GroupPage() {
       </View>
       </TouchableOpacity>
 
+      {loading ? (
+      <View style={styles.loadingContainer}>
+        <Text>Loading group data...</Text>
+      </View>
+    ) : error ? (
+      <View style={styles.errorContainer}>
+        <Text style={styles.errorText}>{error}</Text>
+      </View>
+    ) : ( <>
       <View style={[styles.titleSection, { backgroundColor: groupColor }]}>  
         <Text style={styles.title}>{groupName}</Text>
         <TouchableOpacity style={styles.editButton} onPress={() => setEditModalVisible(true)}>
@@ -123,7 +225,7 @@ export default function GroupPage() {
         renderItem={renderUser}
         contentContainerStyle={styles.userList}
       />
-
+      
       <View style={styles.actionRow}>
         <TouchableOpacity style={[styles.actionButton, { backgroundColor: "red" }]} onPress={() => setLeaveModalVisible(true)}>
           <Text style={styles.actionText}>Leave Group</Text>
@@ -132,7 +234,8 @@ export default function GroupPage() {
           <Text style={styles.actionText}>Add Member</Text>
         </TouchableOpacity>
       </View>
-
+    </>
+    )}
       {/* Modals */}
       {[
         {
@@ -172,10 +275,10 @@ export default function GroupPage() {
             <>
               <Text style={styles.modalTitle}>Add Member</Text>
               <TextInput
-                placeholder="Phone number"
-                keyboardType="phone-pad"
-                value={newMemberPhone}
-                onChangeText={setNewMemberPhone}
+                placeholder="Email address"
+                keyboardType="email-address"
+                value={newMemberEmail}
+                onChangeText={setNewMemberEmail}
                 style={styles.input}
               />
               <TouchableOpacity style={[styles.confirmButton, { backgroundColor: '#06D6A0' }]} onPress={handleAddMember}>
@@ -219,7 +322,9 @@ const styles = StyleSheet.create({
   actionRow: { flexDirection: 'row', justifyContent: 'space-between', margin: 16 },
   actionButton: { flex: 1, padding: 12, borderRadius: 8, alignItems: 'center', marginHorizontal: 4 },
   actionText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center',},
+  errorContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20,},
+  errorText: { color: 'red', textAlign: 'center',},
   modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)' },
   modalContent: { width: '80%', backgroundColor: '#fff', padding: 20, borderRadius: 10 },

@@ -5,11 +5,12 @@ import bg_image from '../../assets/images/fareshare/home_bg.png';
 import { SHARED, COLORS } from '../styles/global.jsx';
 import { auth } from '../firebaseConfig';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Feather } from '@expo/vector-icons';
 
 export default function HomeScreen() {
-  const groups = [
+  
+  /*const groups = [
     //Sample groups data
     { groupID: '1', groupName: 'Team Purple', groupColor: '#8338EC' },
     { groupID: '2', groupName: 'Cool Blue', groupColor: '#0BC2DE' },
@@ -18,7 +19,7 @@ export default function HomeScreen() {
     { groupID: '5', groupName: 'Green Gang', groupColor: '#06D6A0' },
     { groupID: '6', groupName: 'Red Rangers', groupColor: '#EF476F' },
     { groupID: '7', groupName: 'Orange Army', groupColor: '#FB8500' },
-  ]
+  ] */
 
   const recentRides = [ // Sample recent rides data
     { id: '1', from: 'Auckland', to: 'Rangitoto', driver: 'Paul', car: 'Toyota Prius' },
@@ -28,10 +29,19 @@ export default function HomeScreen() {
   const router = useRouter();
 
   const [user, setUser] = useState(null);
+  const [groups, setGroups] = useState([]);
+  const [loadingGroups, setLoadingGroups] = useState(true);
+
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
+
+      if (currentUser) {
+      fetchGroupsForUser(currentUser.uid); // ✅ Call separate group fetcher here
+      console.log(currentUser.uid);
+    }
+
     });
     return () => unsubscribe(); // Clean up on unmount
   }, []);
@@ -41,6 +51,36 @@ export default function HomeScreen() {
     const uid = user.uid; // ✅ This is the Firebase UID
     console.log("✅ UID:", uid);
   }
+
+  const fetchGroupsForUser = async (firebaseUid) => {
+  try {
+    const idToken = await auth.currentUser.getIdToken(); // ✅ Get Firebase Auth token
+
+    const response = await fetch(`http://localhost:5000/api/groups?userId=${firebaseUid}`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${idToken}`, // ✅ Send token in Authorization header
+        'Content-Type': 'application/json',
+      },
+    });
+
+    const data = await response.json();
+    console.log("Fetched groups:", data); 
+    if (response.ok) {
+      setGroups(data);
+    } else {
+      console.error('No groups found or error:', data.message);
+      setGroups([]);
+    }
+  } catch (err) {
+    console.error('Error fetching groups:', err);
+    setGroups([]);
+  } finally {
+    setLoadingGroups(false);
+  }
+};
+
+
   return (
     <SafeAreaView style={SHARED.container}>
       <TouchableOpacity onPress={() => router.push('/')}> 
@@ -99,23 +139,30 @@ export default function HomeScreen() {
         </View>
 
 
-        {/* Groups Grid */}
-        <View style={styles.groupsSection}>
-          <Text style={styles.sectionTitle}>Groups:</Text>
-          <View style={styles.grid}>
-            {groups.map((group, idx) => (
-              <View key={idx} style={[styles.gridItem, { backgroundColor: group.groupColor }]}>
-                <TouchableOpacity
-                  style={styles.gridButton}
-                  onPress={() => router.push('/groups')} //TODO: Update with actual API
-                >
-                  <Text style={styles.groupText}>{group.groupName}</Text>
-                </TouchableOpacity>
 
-              </View>
-            ))}
-          </View>
+<View style={styles.groupsSection}>
+  <Text style={styles.sectionTitle}>Groups:</Text>
+  {loadingGroups ? (
+    <Text style={{ color: COLORS.gray }}>Loading groups...</Text>
+  ) : groups.length === 0 ? (
+    <Text style={{ color: COLORS.gray }}>You are not in any groups yet.</Text>
+  ) : (
+    <View style={styles.grid}>
+      {groups.map((group, idx) => (
+        <View key={group.groupID} style={[styles.gridItem, { backgroundColor: group.groupColor }]}>
+          <TouchableOpacity
+            style={styles.gridButton}
+            
+            onPress={() => router.push(`${group.groupID}`)} // Optional: dynamic routing later
+          >
+            <Text style={styles.groupText}>{group.groupName}</Text>
+          </TouchableOpacity>
         </View>
+      ))}
+    </View>
+  )}
+</View>
+
 
 
         {/* Recent Rides */}

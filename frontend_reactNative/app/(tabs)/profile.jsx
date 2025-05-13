@@ -1,6 +1,6 @@
-import { StyleSheet, SafeAreaView, TouchableOpacity, View, Text, Image, ScrollView, Modal, TextInput, Switch } from 'react-native';
+import { StyleSheet, SafeAreaView, TouchableOpacity, View, Text, Image, Alert, ScrollView, Modal, TextInput, Switch } from 'react-native';
 import { useState, useEffect } from 'react';
-import { router, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { SHARED } from '../styles/global.jsx';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -125,6 +125,40 @@ export default function Profile() {
     }
   };
 
+  const handleCreateGroup = async () => {
+  if (!newGroupName) {
+    Alert.alert("Please provide a group name");
+    return;
+  }
+
+  try {
+    const token = await user.getIdToken();
+    const res = await fetch('http://localhost:5000/api/groups', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        groupName: newGroupName,
+        groupColor: newGroupColor,
+        userUid: user.uid  
+      }),
+    });
+
+    if (res.ok) {
+      setCreateGroupModalVisible(false);
+      setTimeout(() => {
+        Alert.alert('Group created successfully'); }, 100);
+    } else {
+      Alert.alert('Failed to create group');
+    }
+  } catch (err) {
+    console.error('Error creating group : ', err);
+    Alert.alert('Error creating group');
+  }
+};
+
   return (
     <SafeAreaView style={SHARED.container}>
       <LinearGradient colors={['#fcdf97', '#FFFFFF']} style={{ flex: 1 }}>
@@ -202,6 +236,30 @@ export default function Profile() {
             </>
           )}
         </ScrollView>
+
+      {/* Create Group Modal */}
+       <Modal visible={createGroupModalVisible} transparent animationType="slide">
+          <View style={styles.modalOverlay}>
+            <TouchableOpacity style={styles.modalBackdrop} onPress={() => setCreateGroupModalVisible(false)} />
+            <View style={styles.modalContent}>
+              <Text style={styles.modalTitle}>Create New Group</Text>
+
+              <TextInput
+                placeholder="Group Name"
+                style={styles.input}
+                value={newGroupName}
+                onChangeText={setNewGroupName}
+              />
+              
+              <TouchableOpacity
+                style={[styles.button, { backgroundColor: '#06D6A0' }]}
+                onPress={handleCreateGroup}
+              >
+                <Text style={styles.buttonText}>Create Group</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
 
         <Modal visible={addDriverModalVisible} transparent animationType="slide">
           <View style={styles.modalOverlay}>
