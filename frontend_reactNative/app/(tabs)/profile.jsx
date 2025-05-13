@@ -156,7 +156,7 @@ export default function Profile() {
       }, 100);
 
       if (newGroupID) {
-        router.push(`${newGroupID}`);
+        router.push(`groups/${newGroupID}`);
       } else {
         console.warn("Group created, but no group ID returned.");
       }
