@@ -12,6 +12,7 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 // 2. Link it to ride page
 // 3. Implement cancel button
 
+/*
 const RideHistoryScreen = () => {
   // Sample data
   const [rides, setRides] = useState([
@@ -43,10 +44,15 @@ const RideHistoryScreen = () => {
       driverPhoto: require('@/assets/images/fareshare/logo.png')
     },
   ]);
+*/
+
+const RideHistoryScreen = () => {
 
   const [searchText, setSearchText] = useState('');
   const router = useRouter();
   const [user, setUser] = useState(null);
+  const [rides, setRides] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -54,6 +60,46 @@ const RideHistoryScreen = () => {
     });
     return () => unsubscribe(); // Clean up on unmount
   }, []);
+
+
+  useEffect(() => {
+  const fetchRideHistory = async () => {
+    try {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      const token = await user.getIdToken();
+
+      const res = await fetch('http://localhost:5000/api/history', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      const data = await res.json();
+      console.log('Ride history response:', data);
+
+      const formatted = data.map(entry => ({
+        id: entry.rideID._id,
+        from: entry.rideID.from,
+        to: entry.rideID.to,
+        dateTime: entry.rideID.dateTime,
+        cost: entry.rideID.cost,
+        rideStatus: entry.rideID.status,
+        driverName: entry.driverName,
+        driverPhoto: require('@/assets/images/fareshare/logo.png'),
+      })).sort((a, b) => new Date(b.dateTime) - new Date(a.dateTime));
+
+      setRides(formatted);
+    } catch (err) {
+      console.error('Failed to fetch ride history:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  fetchRideHistory();
+}, [user]);
 
   const filteredRides = rides.filter(ride =>
     ride.to.toLowerCase().includes(searchText.toLowerCase())

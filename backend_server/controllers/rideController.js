@@ -109,11 +109,14 @@ exports.bookRide = async (req, res, next) => {
     if (ride.passengers.some(p => p.userID.equals(user._id)))
       return res.status(400).json({ message: 'Already booked' });
 
+    const driverUser = await User.findById(driver.userID);
+    const driverName = `${driverUser.firstName} ${driverUser.lastName}`;
+    
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     await RideHistory.create({
       userID:   user._id,
       rideID:   ride._id,
-      driverName: `${driver.userID.firstName} ${driver.userID.lastName}`,
+      driverName: driverName,
       message:  'Ride booked'
     });
 
