@@ -21,29 +21,30 @@ export default function HomeScreen() {
     { groupID: '7', groupName: 'Orange Army', groupColor: '#FB8500' },
   ] */
 
-  const recentRides = [ // Sample recent rides data
-    { id: '1', from: 'Auckland', to: 'Rangitoto', driver: 'Paul', car: 'Toyota Prius' },
-    { id: '2', from: 'Britomart', to: 'Britain', driver: 'Jenna', car: 'Audi R8' },
-    { id: '3', from: 'Albert Park', to: 'Cape North', driver: 'Dave', car: 'Honda Civic' },
-  ];
+  // const recentRides = [ // Sample recent rides data
+  //   { id: '1', from: 'Auckland', to: 'Rangitoto', driver: 'Paul', car: 'Toyota Prius' },
+  //   { id: '2', from: 'Britomart', to: 'Britain', driver: 'Jenna', car: 'Audi R8' },
+  //   { id: '3', from: 'Albert Park', to: 'Cape North', driver: 'Dave', car: 'Honda Civic' },
+  // ];
   const router = useRouter();
 
   const [user, setUser] = useState(null);
   const [groups, setGroups] = useState([]);
   const [loadingGroups, setLoadingGroups] = useState(true);
 
+  const [recentRides, setRecentRides] = useState([]);
+  const [loadingRides, setLoadingRides] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
-
       if (currentUser) {
-      fetchGroupsForUser(currentUser.uid); // ✅ Call separate group fetcher here
-      console.log(currentUser.uid);
-    }
-
+        const uid = currentUser.uid;
+        fetchGroupsForUser(uid);
+        fetchRecentRidesForUser(uid);
+      }
     });
-    return () => unsubscribe(); // Clean up on unmount
+    return () => unsubscribe();
   }, []);
 
   const users = auth.currentUser;
@@ -52,33 +53,47 @@ export default function HomeScreen() {
     console.log("✅ UID:", uid);
   }
 
-  const fetchGroupsForUser = async (firebaseUid) => {
-  try {
-    const idToken = await auth.currentUser.getIdToken(); // ✅ Get Firebase Auth token
-
-    const response = await fetch(`http://localhost:5000/api/groups?userId=${firebaseUid}`, {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${idToken}`, // ✅ Send token in Authorization header
-        'Content-Type': 'application/json',
-      },
-    });
-
-    const data = await response.json();
-    console.log("Fetched groups:", data); 
-    if (response.ok) {
-      setGroups(data);
-    } else {
-      console.error('No groups found or error:', data.message);
+    const fetchGroupsForUser = async (firebaseUid) => {
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      const res = await fetch(`http://localhost:5000/api/groups?userId=${firebaseUid}`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      const data = await res.json();
+      if (res.ok) setGroups(data);
+      else setGroups([]);
+    } catch (err) {
+      console.error('Error fetching groups:', err);
       setGroups([]);
+    } finally {
+      setLoadingGroups(false);
     }
-  } catch (err) {
-    console.error('Error fetching groups:', err);
-    setGroups([]);
-  } finally {
-    setLoadingGroups(false);
-  }
-};
+  };
+
+  const fetchRecentRidesForUser = async (firebaseUid) => {
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      const res = await fetch(`http://localhost:5000/api/rides?userId=${firebaseUid}`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      const data = await res.json();
+      if (res.ok) setRecentRides(data);
+      else setRecentRides([]);
+    } catch (err) {
+      console.error('Error fetching rides:', err);
+      setRecentRides([]);
+    } finally {
+      setLoadingRides(false);
+    }
+  };
 
 
   return (
@@ -94,7 +109,16 @@ export default function HomeScreen() {
                 <Text style={{ color: '#fff', fontWeight: 'bold', marginRight: 4 }}>
                   {user.email.split('@')[0]}
                 </Text>
-                <TouchableOpacity onPress={() => signOut(auth)}>
+                <TouchableOpacity 
+                    onPress={async () => {
+                      try {
+                        await signOut(auth);
+                        router.replace('/login');
+                      } catch (e) {
+                        console.error('Logout failed', e);
+                      }
+                    }}
+                >
                   <Feather name="log-out" size={22} color="black" />
                 </TouchableOpacity>
               </>
@@ -153,7 +177,7 @@ export default function HomeScreen() {
           <TouchableOpacity
             style={styles.gridButton}
             
-            onPress={() => router.push(`${group.groupID}`)} // Optional: dynamic routing later
+            onPress={() => router.push(`groups/${group.groupID}`)} // Optional: dynamic routing later
           >
             <Text style={styles.groupText}>{group.groupName}</Text>
           </TouchableOpacity>
@@ -167,28 +191,43 @@ export default function HomeScreen() {
 
         {/* Recent Rides */}
         <View style={styles.ridesSection}>
-          <Text style={styles.sectionTitle}>Recent rides:</Text>
-          <FlatList
-            horizontal
-            data={recentRides}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => ( //TODO: Link to ride API
-              <TouchableOpacity style={styles.rideCard} onPress={() => {router.push('/ride_status')}}> 
-                <Text>From: {item.from}</Text>
-                <Text>To: {item.to}</Text>
-                <View style={styles.driverInfo}>
-                  <Image
-                    source={require('@/assets/images/fareshare/default_icon.png')}
-                    style={styles.driverImage}
-                  />
-                  <Text style={styles.driverName}>{item.driver}</Text>
-                </View>
-                <Text style={styles.carDetails}>Car Details: {item.car}</Text>
-              </TouchableOpacity>
-            )}
-            showsHorizontalScrollIndicator={false}
-          />
-          </View>
+          <Text style={styles.sectionTitle}>Upcoming rides:</Text>
+          {loadingRides ? (
+            <Text style={{ color: COLORS.gray }}>Loading rides...</Text>
+          ) : recentRides.length === 0 ? (
+            <Text style={{ color: COLORS.gray }}>No recent rides found.</Text>
+          ) : (
+            <FlatList
+              horizontal
+              data={recentRides}
+              keyExtractor={item => item._id.toString()}
+              renderItem={({ item }) => {
+                const driverName = item.driverID?.userID
+                  ? `${item.driverID.userID.firstName} ${item.driverID.userID.lastName}`
+                  : 'Unknown';
+                const carName = item.driverID?.carName ?? 'Unknown';
+                return (
+                  <TouchableOpacity
+                    style={styles.rideCard}
+                    onPress={() => router.push(`rides/${item._id}`)}
+                  >
+                    <Text>From: {item.from}</Text>
+                    <Text>To: {item.to}</Text>
+                    <View style={styles.driverInfo}>
+                      <Image
+                        source={require('@/assets/images/fareshare/default_icon.png')}
+                        style={styles.driverImage}
+                      />
+                      <Text style={styles.driverName}>{driverName}</Text>
+                    </View>
+                    <Text style={styles.carDetails}>Car: {carName}</Text>
+                  </TouchableOpacity>
+                )
+              }}
+              showsHorizontalScrollIndicator={false}
+            />
+          )}
+        </View>
 
       </ScrollView>
     </SafeAreaView>

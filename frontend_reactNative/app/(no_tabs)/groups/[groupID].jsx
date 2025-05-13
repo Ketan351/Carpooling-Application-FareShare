@@ -2,8 +2,8 @@ import { StyleSheet, SafeAreaView, TouchableOpacity, View, Text, Image, FlatList
 import { useState, useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { SHARED, COLORS } from '../styles/global.jsx';
-import { auth } from '../firebaseConfig.js';
+import { SHARED, COLORS } from '../../styles/global.jsx';
+import { auth } from '../../firebaseConfig.js';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 
 import { useLocalSearchParams } from 'expo-router';

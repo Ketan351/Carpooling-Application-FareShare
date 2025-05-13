@@ -45,19 +45,29 @@ exports.searchRides = async (req, res, next) => {
 
 exports.searchRides = async (req, res, next) => {
   try {
-   // Query to search rides and populate driver details and other related data
-    const rides = await Ride.find({})
-    .populate({
-      path: 'driverID', 
-      select: 'carName userID', 
-      populate: {
-        path: 'userID',
-        select: 'firstName lastName '
-      }
+    // 1) Find our User doc
+    const user = await User.findOne({ firebaseUID: req.user.uid });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    // 2) If they have a Driver record, pull its ObjectId
+    const driver = await Driver.findOne({ userID: user._id });
+    const driverObjectId = driver?._id;
+
+    // 3) Query for rides where they are driver OR in passengers
+    const rides = await Ride.find({
+      $or: [
+        ...(driverObjectId ? [{ driverID: driverObjectId }] : []),
+        { 'passengers.userID': user._id }
+      ]
     })
-    .populate('passengers.userID', 'firstName lastName email') // Populating the passengers' user details
-    ;
-    res.json(rides);
+    .populate({
+      path: 'driverID',
+      select: 'carName licenseNo reviewScoreDriver totalReviews userID',
+      populate: { path: 'userID', select: 'firstName lastName' }
+    })
+    .populate('passengers.userID', 'firstName lastName');
+
+    return res.json(rides);
   } catch (err) {
     next(err);
   }

@@ -66,7 +66,7 @@ export default function RideList() {
             console.error('Error confirming ride:', error);
         } finally {
             setModalVisible(false);
-            router.push('/ride_status');
+            router.push(`${ride.rideID}`);
         }
     };
 
