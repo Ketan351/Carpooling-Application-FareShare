@@ -4,5 +4,8 @@ const gc = require('../controllers/groupController');
 
 router.post('/', auth, gc.createGroup);
 router.get('/', auth, gc.getGroups);
-
+router.get('/:groupID',  gc.getGroupById);
+router.put('/:groupID', auth, gc.updateGroup);
+router.post('/:groupID/addUser', auth, gc.addUserToGroup);
+router.post('/:groupID/removeUser', auth, gc.removeUserFromGroup);
 module.exports = router;
