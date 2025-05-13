@@ -147,9 +147,19 @@ export default function Profile() {
     });
 
     if (res.ok) {
+      const newGroup = await res.json(); 
+      const newGroupID = newGroup._id ;
+
       setCreateGroupModalVisible(false);
       setTimeout(() => {
-        Alert.alert('Group created successfully'); }, 100);
+        Alert.alert('Group created successfully');
+      }, 100);
+
+      if (newGroupID) {
+        router.push(`${newGroupID}`);
+      } else {
+        console.warn("Group created, but no group ID returned.");
+      }
     } else {
       Alert.alert('Failed to create group');
     }
