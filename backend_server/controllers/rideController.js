@@ -4,9 +4,6 @@ const RideHistory = require('../models/RideHistory');
 const Driver = require('../models/Driver');
 const User = require('../models/User');
 
-
-
-
 // Create a new ride (driver only)
 exports.createRide = async (req, res, next) => {
   try {
@@ -21,7 +18,9 @@ exports.createRide = async (req, res, next) => {
       return res.status(403).json({message: 'Cannot create the ride as missing license validation or car details'});
     }
 
-    const ride = await Ride.create({ ...req.body, seats: Number(driver.seats), driverID: driver._id });
+    const { seats } = req.body; 
+    if (!seats || driver.seats < seats) return res.status(403).json({ message: 'Seats cannot be more than your available seats' });
+    const ride = await Ride.create({ ...req.body, driverID: driver._id });
     
     const driverUser = await User.findById(driver.userID);
     const existingHistory = await RideHistory.findOne({ rideID: ride._id, userID: driver.userID });
@@ -46,19 +45,29 @@ exports.searchRides = async (req, res, next) => {
 
 exports.searchRides = async (req, res, next) => {
   try {
-   // Query to search rides and populate driver details and other related data
-    const rides = await Ride.find({})
-    .populate({
-      path: 'driverID', 
-      select: 'carName userID', 
-      populate: {
-        path: 'userID',
-        select: 'firstName lastName '
-      }
+    // 1) Find our User doc
+    const user = await User.findOne({ firebaseUID: req.user.uid });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    // 2) If they have a Driver record, pull its ObjectId
+    const driver = await Driver.findOne({ userID: user._id });
+    const driverObjectId = driver?._id;
+
+    // 3) Query for rides where they are driver OR in passengers
+    const rides = await Ride.find({
+      $or: [
+        ...(driverObjectId ? [{ driverID: driverObjectId }] : []),
+        { 'passengers.userID': user._id }
+      ]
     })
-    .populate('passengers.userID', 'firstName lastName email') // Populating the passengers' user details
-    ;
-    res.json(rides);
+    .populate({
+      path: 'driverID',
+      select: 'carName licenseNo reviewScoreDriver totalReviews userID',
+      populate: { path: 'userID', select: 'firstName lastName' }
+    })
+    .populate('passengers.userID', 'firstName lastName');
+
+    return res.json(rides);
   } catch (err) {
     next(err);
   }
@@ -100,11 +109,14 @@ exports.bookRide = async (req, res, next) => {
     if (ride.passengers.some(p => p.userID.equals(user._id)))
       return res.status(400).json({ message: 'Already booked' });
 
+    const driverUser = await User.findById(driver.userID);
+    const driverName = `${driverUser.firstName} ${driverUser.lastName}`;
+    
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     await RideHistory.create({
       userID:   user._id,
       rideID:   ride._id,
-      driverName: `${driver.userID.firstName} ${driver.userID.lastName}`,
+      driverName: driverName,
       message:  'Ride booked'
     });
 

@@ -1,32 +1,37 @@
+const Ride = require('../models/Ride');
 const Driver = require('../models/Driver');
+const User = require('../models/User');
 
 exports.submitReview = async (req, res, next) => {
   try {
-    const { driverId, stars } = req.body;
+    const user = await User.findOne({ firebaseUID: req.user.uid });
+    if (!user) return res.status(404).json({ message: 'User not found' });
 
-    if (!driverId || typeof stars !== 'number' || stars < 1 || stars > 5) {
-      return res.status(400).json({ message: 'Invalid input' });
-    }
+    const { rideId } = req.params;
+    const { rating } = req.body;
 
-    const driver = await Driver.findById(driverId);
+    const ride = await Ride.findById(rideId);
+    if (!ride || ride.status !== 'completed')
+      return res.status(400).json({ message: 'Ride is not completed or doesn’t exist' });
+
+    const isPassenger = ride.passengers.some(p => p.userID.toString() === user._id.toString());
+    if (!isPassenger) return res.status(403).json({ message: 'User was not a passenger in this ride' });
+
+    const driver = await Driver.findById(ride.driverID);
     if (!driver) return res.status(404).json({ message: 'Driver not found' });
 
-    // Calculate new average score
-    const newTotalReviews = driver.totalReviews + 1;
-    const newAverage =
-      ((driver.reviewScoreDriver * driver.totalReviews) + stars) / newTotalReviews;
-
-    driver.reviewScoreDriver = newAverage;
-    driver.totalReviews = newTotalReviews;
+    // Update review score and count
+    const newTotal = driver.totalReviews + 1;
+    driver.reviewScoreDriver = (
+      (driver.reviewScoreDriver * driver.totalReviews + rating) / newTotal
+    ).toFixed(2);
+    driver.totalReviews = newTotal;
 
     await driver.save();
 
-    res.json({
-      message: 'Review submitted successfully',
-      reviewScoreDriver: driver.reviewScoreDriver.toFixed(2),
-      totalReviews: driver.totalReviews
-    });
+    res.json({ message: 'Review submitted successfully' });
   } catch (err) {
     next(err);
   }
 };
+
