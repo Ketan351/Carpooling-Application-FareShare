@@ -4,9 +4,6 @@ const RideHistory = require('../models/RideHistory');
 const Driver = require('../models/Driver');
 const User = require('../models/User');
 
-
-
-
 // Create a new ride (driver only)
 exports.createRide = async (req, res, next) => {
   try {
@@ -21,7 +18,9 @@ exports.createRide = async (req, res, next) => {
       return res.status(403).json({message: 'Cannot create the ride as missing license validation or car details'});
     }
 
-    const ride = await Ride.create({ ...req.body, seats: Number(driver.seats), driverID: driver._id });
+    const { seats } = req.body; 
+    if (!seats || driver.seats < seats) return res.status(403).json({ message: 'Seats cannot be more than your available seats' });
+    const ride = await Ride.create({ ...req.body, driverID: driver._id });
     
     const driverUser = await User.findById(driver.userID);
     const existingHistory = await RideHistory.findOne({ rideID: ride._id, userID: driver.userID });
