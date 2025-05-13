@@ -179,7 +179,7 @@ const RideHistoryScreen = () => {
             return (
               <TouchableOpacity
                 style={[styles.card, { borderColor }]}
-                onPress={() => router.push('/ride_status')} //TODO: Link to ride status page based on API
+                onPress={() => router.push(`rides/${item.id}`)} 
               >
                 <Image source={item.driverPhoto} style={styles.driverImage} />
                 <View style={styles.info}>
