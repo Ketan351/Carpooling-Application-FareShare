@@ -128,6 +128,7 @@ const handleToSelect = (item) => {
     console.log('from Coordinates:', fromcoordinates);
     
       Alert.alert("Success", "Your ride was hosted successfully!");
+      setConfirmVisible(false);
       //router.replace('/'); // or navigate elsewhere
       router.push({
   pathname: '/mapview',
@@ -214,20 +215,15 @@ const handleToSelect = (item) => {
               />
               
              {fromSuggestions.length > 0 && (
-  <View style={styles.absoluteSuggestions}>
-    <FlatList
-      keyboardShouldPersistTaps="handled"
-      data={fromSuggestions}
-      keyExtractor={(item, index) => index.toString()}
-      renderItem={({ item }) => (
-        <TouchableOpacity
-          onPress={() => handleFromSelect(item)}
-        >
-          <Text style={styles.suggestion}>{item.name}</Text>
-        </TouchableOpacity>
-      )}
-    />
-  </View>
+  <FlatList
+    data={fromSuggestions}
+    keyExtractor={(item, index) => index.toString()}
+    renderItem={({ item }) => (
+      <TouchableOpacity onPress={() => handleFromSelect(item)}>
+        <Text style={styles.suggestion}>{item.name}</Text>
+      </TouchableOpacity>
+    )}
+  />
 )}
               <TextInput
                 style={styles.input}
@@ -240,9 +236,7 @@ const handleToSelect = (item) => {
     data={toSuggestions}
     keyExtractor={(item, index) => index.toString()}
     renderItem={({ item }) => (
-      <TouchableOpacity onPress={() => {
-    setTimeout(() => handleToSelect(item), 50);
-  }}>
+      <TouchableOpacity onPress={() => handleToSelect(item)}>
         <Text style={styles.suggestion}>{item.name}</Text>
       </TouchableOpacity>
     )}
