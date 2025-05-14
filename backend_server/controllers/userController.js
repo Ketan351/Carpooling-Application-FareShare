@@ -15,7 +15,8 @@ exports.syncUser = async (req, res, next) => {
       reviewScoreUser,
       totalReviews,
       wallet,
-      licenseValidated
+      licenseValidated,
+      emergencyphone
     } = req.body;
 
     const user = await User.findOneAndUpdate(
@@ -29,7 +30,8 @@ exports.syncUser = async (req, res, next) => {
         reviewScoreUser,
         totalReviews,
         wallet,
-        licenseValidated
+        licenseValidated, 
+        emergencyphone
       },
       { upsert: true, new: true }
     );

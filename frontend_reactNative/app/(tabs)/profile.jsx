@@ -25,6 +25,10 @@ export default function Profile() {
   const [licenseNo, setLicenseNo] = useState('');
   const [carName, setCarName] = useState('');
   const [seats, setSeats] = useState('');
+  const [emergencyPhone, setEmergencyPhone] = useState('');
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [editEmergencyContactModalVisible, setEditEmergencyContactModalVisible] = useState(false);
+  const [newEmergencyPhone, setNewEmergencyPhone] = useState(emergencyPhone); 
 
   const refreshUserData = async () => {
     try {
@@ -58,11 +62,21 @@ export default function Profile() {
             }
           });
 
+
           const data = await res.json();
+          console.log(data);
           setUserData(data);
           setEditFirstName(data.firstName);
           setEditLastName(data.lastName);
           setEditLicense(data.licenseValidated);
+          setEmergencyPhone(data.emergencyphone);
+
+          
+          if (data.driverInfo) {
+            setLicenseNo(data.driverInfo.licenseNo || '');
+            setCarName(data.driverInfo.carName || '');
+            setSeats(data.driverInfo.seats || '');
+          }
           if (data.profilePhoto) setProfilePhoto({ uri: data.profilePhoto });
         } catch (err) {
           console.error('Failed to fetch user data', err);
@@ -70,6 +84,42 @@ export default function Profile() {
       })();
     }
   }, [user]);
+
+const updateEmergencyContact = async () => {
+  if (!newEmergencyPhone || newEmergencyPhone === emergencyPhone) {
+    Alert.alert('Please enter a valid emergency phone number or it is unchanged');
+    return;
+  }
+
+  try {
+    setIsUpdating(true);
+    const token = await auth.currentUser.getIdToken(); // Get the ID token for authorization
+
+    const res = await fetch('http://localhost:5000/api/users/me/emergencycontact', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({ emergencyContact: newEmergencyPhone }),
+    });
+
+    const data = await res.json();
+
+    if (res.ok) {
+      Alert.alert('Emergency contact updated successfully');
+      setEmergencyPhone(newEmergencyPhone); // Update the local state
+      setEditEmergencyContactModalVisible(false); // Close the modal
+    } else {
+      Alert.alert(data.message || 'Failed to update emergency contact');
+    }
+  } catch (err) {
+    console.error('Error updating emergency contact:', err);
+    Alert.alert('An error occurred. Please try again.');
+  } finally {
+    setIsUpdating(false);
+  }
+};
 
 
   const pickImage = async () => {
@@ -218,6 +268,25 @@ export default function Profile() {
                 <Text style={styles.infoText}>Wallet: ${userData.wallet}</Text>
               </View>
 
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Driver Details</Text>
+                <Text style={styles.infoText}>License Number: {licenseNo || 'Not Provided'}</Text>
+                <Text style={styles.infoText}>Car Name: {carName || 'Not Provided'}</Text>
+                <Text style={styles.infoText}>Seats Available: {seats || 'Not Provided'}</Text>
+              </View>
+
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Emergency Contact</Text>
+                <Text style={styles.infoText}>Phone: {emergencyPhone}</Text>
+                <TouchableOpacity 
+                  style={[styles.button, { backgroundColor: '#06D6A0' }]} 
+                  onPress={() => setEditEmergencyContactModalVisible(true)}
+                >
+                  <Text style={styles.buttonText}>Edit Emergency Contact</Text>
+                </TouchableOpacity>
+              </View>
+
+
               <View style={styles.section}> 
                 <Text style={styles.sectionTitle}>Groups</Text>
                 <TouchableOpacity style={styles.button} onPress={() => setCreateGroupModalVisible(true)}> 
@@ -270,6 +339,39 @@ export default function Profile() {
             </View>
           </View>
         </Modal>
+
+        <Modal visible={editEmergencyContactModalVisible} transparent animationType="slide">
+          <View style={styles.modalOverlay}>
+            <TouchableOpacity 
+              style={styles.modalBackdrop} 
+              onPress={() => setEditEmergencyContactModalVisible(false)} 
+            />
+            <View style={styles.modalContent}>
+              <Text style={styles.modalTitle}>Edit Emergency Contact</Text>
+
+              <TextInput
+                placeholder="Emergency Contact Phone"
+                style={styles.input}
+                value={newEmergencyPhone}
+                onChangeText={setNewEmergencyPhone}
+                keyboardType="phone-pad"
+              />
+
+              <TouchableOpacity
+                style={[styles.button, { backgroundColor: '#007bff' }]}
+                onPress={updateEmergencyContact}
+              >
+                <Text style={styles.buttonText}>Save</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.button, { backgroundColor: '#007bff' }]}
+                onPress={() => setEditEmergencyContactModalVisible(false)}
+              >
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
         <Modal visible={addDriverModalVisible} transparent animationType="slide">
           <View style={styles.modalOverlay}>
