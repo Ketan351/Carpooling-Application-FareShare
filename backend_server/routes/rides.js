@@ -8,6 +8,7 @@ router.get('/', auth, rc.searchRides);
 router.get('/:rideId', auth, rc.getRideById);
 router.post('/:rideId/book', auth, rc.bookRide);
 router.post('/:rideId/join', auth, rc.bookRide);
+router.post('/:rideId/start', auth, rc.startRide);
 router.post('/:rideId/validate', auth, rc.validateBoarding);
 router.post('/:rideId/complete', auth, rc.completeRide);
 router.post('/:rideId/cancel', auth, rc.cancelRide);

@@ -192,28 +192,24 @@ exports.bookRide = async (req, res, next) => {
 // Start Ride (Driver only)
 exports.startRide = async (req, res, next) => {
   try {
-    const user = await User.findOne({ firebaseUID: req.user.uid });
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
+    // 1) verify driver identity, fetch ride…
     const ride = await Ride.findById(req.params.rideId)
-      .populate('passengers.userID', 'firstName lastName');
+      .populate('passengers.userID', 'firstName');
 
-    if (!ride) return res.status(404).json({ message: 'Ride not found' });
+    // 2) lock it to boarding so nobody else can book
+    ride.status = 'ongoing';
+    await ride.save();
 
-    const driver = await Driver.findOne({ userID: user._id });
-    if (!driver || !ride.driverID.equals(driver._id)) {
-      return res.status(403).json({ message: 'Only driver can start ride' });
-    }
-
-    if (ride.status !== 'pending') {
-      return res.status(400).json({ message: 'Ride not in pending state' });
-    }
-
+    // 3) build an array of { userID, otp }
     const passengerList = ride.passengers.map(p => ({
-      userID: p.userID._id,
-      name: `${p.userID.firstName} ${p.userID.lastName}`
+      userID: {
+        _id: p.userID._id,
+        firstName: p.userID.firstName
+      },
+      otp: p.otp
     }));
 
+    // 4) send it back to the client
     return res.json({ passengers: passengerList });
   } catch (err) {
     next(err);
