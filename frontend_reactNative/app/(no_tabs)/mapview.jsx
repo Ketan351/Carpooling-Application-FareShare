@@ -137,269 +137,136 @@ export default function MapViewScreen() {
  return (
 
     <div style={{ position: 'relative', height: '100vh', width: '100%' }}>
-
       <div style={{ position: 'absolute', bottom: '100px', left: '10px', zIndex: 2, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-
         <button onClick={() => mapRef.current?.zoomIn()} style={{ padding: '8px', fontWeight: 'bold', backgroundColor: '#eee', border: '1px solid #ccc', borderRadius: '4px' }}>+</button>
-
         <button onClick={() => mapRef.current?.zoomOut()} style={{ padding: '8px', fontWeight: 'bold', backgroundColor: '#eee', border: '1px solid #ccc', borderRadius: '4px' }}>−</button>
-
       </div>
-
       <div ref={mapContainer} style={{ height: '100%', width: '100%' }} />
 
-
-
       <div style={{
-
         position: 'absolute', bottom: '5%',
-
         left: '50%',
-
         transform: 'translateX(-50%)',
-
         display: 'flex',
-
         gap: '20px',
-
         zIndex: 1,
-
       }}>
-
         <button
-
           onClick={() => setShowRating(true)}
-
           style={{
-
             padding: '18px 48px',
-
             backgroundColor: 'green',
-
             color: 'white',
-
             border: 'none',
-
             borderRadius: '8px',
-
             fontWeight: 'bold',
-
             cursor: 'pointer'
-
           }}
-
         >
-
           Complete
-
         </button>
-
-
 
         <button onClick={async () => {
-
           if (!userLocation) {
-
             alert('User location not available');
-
             return;
-
           }
-
-
 
           try {
-
             const token = await auth.currentUser.getIdToken();
-
             const res = await fetch('http://localhost:5000/api/users/me', {
-
               headers: {
-
                 'Content-Type': 'application/json',
-
                 'Authorization': `Bearer ${token}`
-
               }
-
             });
 
-
-
             const data = await res.json();
-
             console.log("Fetched user data:", data);
-
             alert(`Your location details (${userLocation[1]}, ${userLocation[0]}) are sent to your emergency contact (${data.emergencyphone}).`);
-
           } catch (err) {
-
             console.error('Failed to fetch emergency contact:', err);
-
             alert(`Your location details (${userLocation[1]}, ${userLocation[0]}) are sent to your emergency contact.`);
-
           }
-
         }} style={{ padding: '12px 20px', backgroundColor: 'red',
-
           color: 'white',
-
           border: 'none',
-
           borderRadius: '8px',
-
           fontWeight: 'bold',
-
           cursor: 'pointer'
-
         }}>
-
           SOS
-
         </button>
-
       </div>
 
-
-
       {showRating && (
-
         <div style={{
-
           position: 'absolute',
-
           top: 0,
-
           left: 0,
-
           width: '100%',
-
           height: '100%',
-
           backgroundColor: 'rgba(0,0,0,0.6)',
-
           display: 'flex',
-
           alignItems: 'center',
-
           justifyContent: 'center',
-
           zIndex: 2,
-
         }}>
-
           <div style={{
-
             backgroundColor: 'white',
-
             padding: '30px',
-
             borderRadius: '10px',
-
             textAlign: 'center'
-
           }}>
-
             <h2>Rate Your Ride</h2>
-
             <div style={{ margin: '20px 0' }}>
-
               {[1, 2, 3, 4, 5].map((star) => (
-
                 <span
-
                   key={star}
-
                   onClick={() => setRating(star)}
-
                   style={{
-
                     fontSize: '2rem',
-
                     cursor: 'pointer',
-
                     color: rating >= star ? 'gold' : '#ccc'
-
                   }}
-
                 >
-
                   ★
-
                 </span>
-
               ))}
-
             </div>
-
             <button
-
               onClick={async () => {
-
                 if (rating < 1) {
-
                   alert('Please select a rating before submitting.');
-
                   return;
-
                 }
-
                 try {
-
                   await fetch('http://localhost:5000/api/review', {
-
                     method: 'POST',
-
                     headers: { 'Content-Type': 'application/json' },
-
                     body: JSON.stringify({ driverId: new URLSearchParams(window.location.search).get('driverId'), stars: rating })
-
                   });
-
                   setShowRating(false);
-
                   window.location.href = '/';
-
                 } catch (err) {
-
                   console.error('Error submitting review:', err);
-
                 }
-
               }}
-
               style={{
-
                 padding: '10px 30px',
-
                 backgroundColor: '#007aff',
-
                 color: 'white',
-
                 border: 'none',
-
                 borderRadius: '6px',
-
                 fontWeight: 'bold',
-
                 cursor: 'pointer'
-
               }}
-
             >
-
               Submit
-
             </button>
-
           </div>
-
         </div>
-
       )}
-
     </div>
-
   );
-
 }
