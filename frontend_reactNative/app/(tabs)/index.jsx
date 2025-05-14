@@ -5,7 +5,8 @@ import bg_image from '../../assets/images/fareshare/home_bg.png';
 import { SHARED, COLORS } from '../styles/global.jsx';
 import { auth } from '../firebaseConfig';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 
 export default function HomeScreen() {
@@ -27,16 +28,7 @@ export default function HomeScreen() {
 
       if (currentUser) {
         const uid   = currentUser.uid;
-        const token = await currentUser.getIdToken();
-
-        const userRes = await fetch('http://localhost:5000/api/users/me', {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        if (userRes.ok) {
-          const profile = await userRes.json();
-          setIsDriver(!!profile.licenseValidated);
-        }
-
+        fetchDriverStatus(uid);
         fetchGroupsForUser(uid);
         fetchRecentRidesForUser(uid);
       }
@@ -45,12 +37,44 @@ export default function HomeScreen() {
     return () => unsubscribe();
   }, []);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (user) {
+        fetchDriverStatus(user.uid);
+        fetchGroupsForUser(user.uid);
+        fetchRecentRidesForUser(user.uid);
+      } else {
+        setIsDriver(false);
+      }
+    }, [user])
+  );
 
   const users = auth.currentUser;
   if (user) {
     const uid = user.uid;
     console.log("UID:", uid);
   }
+
+  const fetchDriverStatus = async (firebaseUid) => {
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch('http://localhost:5000/api/users/me', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      if (res.ok) {
+        const profile = await res.json();
+        setIsDriver(!!profile.licenseValidated);
+      } else {
+        setIsDriver(false);
+      }
+    } catch (err) {
+      console.error('Error checking driver status:', err);
+      setIsDriver(false);
+    }
+  };
 
     const fetchGroupsForUser = async (firebaseUid) => {
     try {
@@ -153,14 +177,16 @@ export default function HomeScreen() {
                 <TouchableOpacity style={styles.button} onPress={() => router.push('/ride')}>
                   <Text style={styles.buttonText}>Ride</Text>
                 </TouchableOpacity>
-                {isDriver && (
                   <TouchableOpacity
-                    style={styles.button}
-                    onPress={() => router.push('/host')}
+                    style={[
+                      styles.button,
+                      !isDriver && styles.disabledButton
+                    ]}
+                    onPress={() => isDriver && router.push('/host')}
+                    disabled={!isDriver}
                   >
                     <Text style={styles.buttonText}>Host</Text>
                   </TouchableOpacity>
-                )}
               </View>
             </View>
           </ImageBackground>
@@ -294,6 +320,11 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
   },  
+  disabledButton: {
+    backgroundColor: "#ccc",
+    borderColor: COLORS.white,
+    borderWidth: 2,
+  },
   groupsSection: {
     paddingHorizontal: 16,
     marginVertical: 20,

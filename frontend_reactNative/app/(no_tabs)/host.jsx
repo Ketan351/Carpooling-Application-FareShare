@@ -130,14 +130,14 @@ const handleToSelect = (item) => {
       Alert.alert("Success", "Your ride was hosted successfully!");
       setConfirmVisible(false);
       router.push(`/rides/${result._id}`); // or navigate elsewhere
-//        router.push({
-//   pathname: '/mapview',
-//   params: {
-//     from: JSON.stringify(fromcoordinates),
-//     to: JSON.stringify(tocoordinates),
-//     driverId: driverId,
-//   }
-// });
+       router.push({
+  pathname: '/mapview',
+  params: {
+    from: JSON.stringify(fromcoordinates),
+    to: JSON.stringify(tocoordinates),
+    driverId: driverId,
+  }
+});
 
     } catch (err) {
       console.error("Ride creation error:", err);
