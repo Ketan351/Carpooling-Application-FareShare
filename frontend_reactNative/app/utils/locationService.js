@@ -11,6 +11,7 @@ export const fetchPlaceSuggestions = async (query) => {
         params: {
           access_token: MAPBOX_API_KEY,
           autocomplete: true,
+          country:"NZ",
           limit: 5,
         },
       }

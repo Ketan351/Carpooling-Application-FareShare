@@ -10,6 +10,7 @@ const userSchema = new mongoose.Schema({
   reviewScoreUser: { type: Number, default: 0 },
   totalReviews: { type: Number, default: 0 },
   wallet: { type: Number, default: 0 },
+  emergencyphone: { type: String, default: '' },
   licenseValidated: { type: Boolean, default: false }
 }, { timestamps: true });
 

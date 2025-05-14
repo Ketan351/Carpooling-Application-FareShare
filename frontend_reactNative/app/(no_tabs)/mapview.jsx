@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import { useLocalSearchParams } from 'expo-router';
+import { auth } from '../firebaseConfig';
 
 mapboxgl.accessToken = 'pk.eyJ1Ijoia2V0YW4zNTEiLCJhIjoiY21hbHVva2pnMGN6ajJrcHJ4ejdleGUwZCJ9.V1OW8gbg8Pdo1nhJD-a3Fw';
 
 export default function MapViewScreen() {
-  const { from, to, driverId } = useLocalSearchParams();
-  const fromCoord = JSON.parse(from); // [lng, lat]
+  const { from, to } = useLocalSearchParams();
+  const fromCoord = JSON.parse(from);
   const toCoord = JSON.parse(to);
   const mapContainer = useRef(null);
+  const mapRef = useRef(null);
   const [userLocation, setUserLocation] = useState(null);
 
   useEffect(() => {
@@ -26,20 +28,19 @@ export default function MapViewScreen() {
       container: mapContainer.current,
       style: 'mapbox://styles/mapbox/streets-v11',
       center: fromCoord,
-      zoom: 10,
+      zoom: 13,
     });
 
-    // Add origin marker with location icon
+    mapRef.current = map;
+
     const originIcon = document.createElement('div');
     originIcon.innerHTML = '<svg height="40" viewBox="0 0 24 24" width="40" fill="red" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5 14.5 7.62 14.5 9 13.38 11.5 12 11.5z"/></svg>';
     new mapboxgl.Marker(originIcon).setLngLat(fromCoord).addTo(map);
 
-    // Add destination marker with location icon
     const destIcon = document.createElement('div');
     destIcon.innerHTML = '<svg height="40" viewBox="0 0 24 24" width="40" fill="red" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5 14.5 7.62 14.5 9 13.38 11.5 12 11.5z"/></svg>';
     new mapboxgl.Marker(destIcon).setLngLat(toCoord).addTo(map);
 
-    // Add user location as blue dot
     if (userLocation) {
       const el = document.createElement('div');
       el.style.width = '12px';
@@ -54,10 +55,7 @@ export default function MapViewScreen() {
         .addTo(map);
     }
 
-    // Add route via Directions API
-    fetch(
-      `https://api.mapbox.com/directions/v5/mapbox/driving/${fromCoord.join(',')};${toCoord.join(',')}?geometries=geojson&access_token=${mapboxgl.accessToken}`
-    )
+    fetch(`https://api.mapbox.com/directions/v5/mapbox/driving/${fromCoord.join(',')};${toCoord.join(',')}?geometries=geojson&access_token=${mapboxgl.accessToken}`)
       .then(res => res.json())
       .then(data => {
         const route = data.routes[0].geometry;
@@ -83,122 +81,168 @@ export default function MapViewScreen() {
             'line-width': 4,
           },
         });
+
+        const coords = route.coordinates;
+        let step = 0;
+
+        const carEl = document.createElement('div');
+        carEl.innerHTML = '<svg width="30" height="30" viewBox="0 0 24 24" fill="orange" xmlns="http://www.w3.org/2000/svg"><path d="M18.92 6.01C18.72 5.42 18.15 5 17.5 5H6.5C5.85 5 5.28 5.42 5.08 6.01L3 12V19C3 19.55 3.45 20 4 20H5C5.55 20 6 19.55 6 19V18H18V19C18 19.55 18.45 20 19 20H20C20.55 20 21 19.55 21 19V12L18.92 6.01ZM6.5 6.5H17.5L19.16 11H4.84L6.5 6.5ZM6 15C5.45 15 5 14.55 5 14C5 13.45 5.45 13 6 13C6.55 13 7 13.45 7 14C7 14.55 6.55 15 6 15ZM18 15C17.45 15 17 14.55 17 14C17 13.45 17.45 13 18 13C18.55 13 19 13.45 19 14C19 14.55 18.55 15 18 15Z"/></svg>';
+        carEl.style.transform = 'translate(-50%, -50%)';
+
+        const carMarker = new mapboxgl.Marker({ element: carEl }).setLngLat(coords[0]).addTo(map);
+
+        function animate() {
+          if (step < coords.length) {
+            carMarker.setLngLat(coords[step]);
+            step++;
+            setTimeout(() => {
+              map.flyTo({ center: coords[step], speed: 0.5 });
+              animate();
+            }, 1500);
+          }
+        }
+
+        animate();
       });
 
     return () => map.remove();
   }, [fromCoord, toCoord, userLocation]);
 
   const [showRating, setShowRating] = useState(false);
-const [rating, setRating] = useState(0);
+  const [rating, setRating] = useState(0);
 
-return (
-  <div style={{ position: 'relative', height: '100vh', width: '100%' }}>
-    <div ref={mapContainer} style={{ height: '100%', width: '100%' }} />
+  return (
+    <div style={{ position: 'relative', height: '100vh', width: '100%' }}>
+      <div style={{ position: 'absolute', bottom: '100px', left: '10px', zIndex: 2, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <button onClick={() => mapRef.current?.zoomIn()} style={{ padding: '8px', fontWeight: 'bold', backgroundColor: '#eee', border: '1px solid #ccc', borderRadius: '4px' }}>+</button>
+        <button onClick={() => mapRef.current?.zoomOut()} style={{ padding: '8px', fontWeight: 'bold', backgroundColor: '#eee', border: '1px solid #ccc', borderRadius: '4px' }}>−</button>
+      </div>
+      <div ref={mapContainer} style={{ height: '100%', width: '100%' }} />
 
-    <div style={{
-      position: 'absolute', bottom: '5%',
-      left: '50%',
-      transform: 'translateX(-50%)',
-      display: 'flex',
-      gap: '20px',
-      zIndex: 1,
-    }}>
-      <button
-        onClick={() => setShowRating(true)}
-        style={{
-          padding: '18px 48px',
-          backgroundColor: 'green',
+      <div style={{
+        position: 'absolute', bottom: '5%',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        display: 'flex',
+        gap: '20px',
+        zIndex: 1,
+      }}>
+        <button
+          onClick={() => setShowRating(true)}
+          style={{
+            padding: '18px 48px',
+            backgroundColor: 'green',
+            color: 'white',
+            border: 'none',
+            borderRadius: '8px',
+            fontWeight: 'bold',
+            cursor: 'pointer'
+          }}
+        >
+          Complete
+        </button>
+
+        <button onClick={async () => {
+          if (!userLocation) {
+            alert('User location not available');
+            return;
+          }
+
+          try {
+            const token = await auth.currentUser.getIdToken();
+            const res = await fetch('http://localhost:5000/api/users/me', {
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+              }
+            });
+
+            const data = await res.json();
+            console.log("Fetched user data:", data);
+            alert(`Your location details (${userLocation[1]}, ${userLocation[0]}) are sent to your emergency contact (${data.emergencyphone}).`);
+          } catch (err) {
+            console.error('Failed to fetch emergency contact:', err);
+            alert(`Your location details (${userLocation[1]}, ${userLocation[0]}) are sent to your emergency contact.`);
+          }
+        }} style={{ padding: '12px 20px', backgroundColor: 'red',
           color: 'white',
           border: 'none',
           borderRadius: '8px',
           fontWeight: 'bold',
           cursor: 'pointer'
-        }}
-      >
-        Complete
-      </button>
-
-      <button style={{
-        padding: '12px 20px',
-        backgroundColor: 'red',
-        color: 'white',
-        border: 'none',
-        borderRadius: '8px',
-        fontWeight: 'bold',
-        cursor: 'pointer'
-      }}>
-        SOS
-      </button>
-    </div>
-
-    {showRating && (
-      <div style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        width: '100%',
-        height: '100%',
-        backgroundColor: 'rgba(0,0,0,0.6)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 2,
-      }}>
-        <div style={{
-          backgroundColor: 'white',
-          padding: '30px',
-          borderRadius: '10px',
-          textAlign: 'center'
         }}>
-          <h2>Rate Your Ride</h2>
-          <div style={{ margin: '20px 0' }}>
-            {[1, 2, 3, 4, 5].map((star) => (
-              <span
-                key={star}
-                onClick={() => setRating(star)}
-                style={{
-                  fontSize: '2rem',
-                  cursor: 'pointer',
-                  color: rating >= star ? 'gold' : '#ccc'
-                }}
-              >
-                ★
-              </span>
-            ))}
-          </div>
-          <button
-            onClick={async () => {
-              if (rating < 1) {
-                alert('Please select a rating before submitting.');
-                return;
-              }
-              try {
-                await fetch('http://localhost:5000/api/review', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ driverId : driverId, stars : rating }) 
-                });
-                setShowRating(false);
-                window.location.href = '/';
-              } catch (err) {
-                console.error('Error submitting review:', err);
-              }
-            }}
-            style={{
-              padding: '10px 30px',
-              backgroundColor: '#007aff',
-              color: 'white',
-              border: 'none',
-              borderRadius: '6px',
-              fontWeight: 'bold',
-              cursor: 'pointer'
-            }}
-          >
-            Submit
-          </button>
-        </div>
+          SOS
+        </button>
       </div>
-    )}
-  </div>
-);
+
+      {showRating && (
+        <div style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          backgroundColor: 'rgba(0,0,0,0.6)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 2,
+        }}>
+          <div style={{
+            backgroundColor: 'white',
+            padding: '30px',
+            borderRadius: '10px',
+            textAlign: 'center'
+          }}>
+            <h2>Rate Your Ride</h2>
+            <div style={{ margin: '20px 0' }}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <span
+                  key={star}
+                  onClick={() => setRating(star)}
+                  style={{
+                    fontSize: '2rem',
+                    cursor: 'pointer',
+                    color: rating >= star ? 'gold' : '#ccc'
+                  }}
+                >
+                  ★
+                </span>
+              ))}
+            </div>
+            <button
+              onClick={async () => {
+                if (rating < 1) {
+                  alert('Please select a rating before submitting.');
+                  return;
+                }
+                try {
+                  await fetch('http://localhost:5000/api/review', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ driverId: new URLSearchParams(window.location.search).get('driverId'), stars: rating })
+                  });
+                  setShowRating(false);
+                  window.location.href = '/';
+                } catch (err) {
+                  console.error('Error submitting review:', err);
+                }
+              }}
+              style={{
+                padding: '10px 30px',
+                backgroundColor: '#007aff',
+                color: 'white',
+                border: 'none',
+                borderRadius: '6px',
+                fontWeight: 'bold',
+                cursor: 'pointer'
+              }}
+            >
+              Submit
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

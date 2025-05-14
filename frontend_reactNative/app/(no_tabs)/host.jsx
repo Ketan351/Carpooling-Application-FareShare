@@ -41,28 +41,19 @@ export default function HostList() {
 
   useEffect(() => {
   const fetchDriverId = async () => {
-  if (!user) return;
-  try {
-    const token = await user.getIdToken(); 
-    const res = await fetch(`http://localhost:5000/api/drivers/${user.uid}`, {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-    });
-
-    const data = await res.json();
-    console.log(data);
-    if (res.ok) {
-      setDriverId(data.driverId); 
-    } else {
-      console.error(data.message);
+    if (!user) return;
+    try {
+      const res = await fetch(`http://localhost:5000/api/drivers/${user.uid}`);
+      const data = await res.json();
+      if (res.ok) {
+        setDriverId(data.driverId); // assuming backend returns { driverId }
+      } else {
+        console.error(data.message);
+      }
+    } catch (err) {
+      console.error("Failed to fetch driver ID", err);
     }
-  } catch (err) {
-    console.error("Failed to fetch driver ID", err);
-  }};
-
+  };
   fetchDriverId();
 }, [user]);
 
@@ -139,8 +130,15 @@ const handleToSelect = (item) => {
       Alert.alert("Success", "Your ride was hosted successfully!");
       setConfirmVisible(false);
       router.push(`/rides/${result._id}`); // or navigate elsewhere
-      
-      /*router.push({ pathname: '/mapview', params: {from: JSON.stringify(fromcoordinates),to: JSON.stringify(tocoordinates),driverId: driverId,}); */
+//        router.push({
+//   pathname: '/mapview',
+//   params: {
+//     from: JSON.stringify(fromcoordinates),
+//     to: JSON.stringify(tocoordinates),
+//     driverId: driverId,
+//   }
+// });
+
     } catch (err) {
       console.error("Ride creation error:", err);
       Alert.alert('Error', err.message || 'Something went wrong');
