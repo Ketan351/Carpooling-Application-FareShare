@@ -12,5 +12,7 @@ router.post('/:rideId/validate', auth, rc.validateBoarding);
 router.post('/:rideId/complete', auth, rc.completeRide);
 router.post('/:rideId/cancel', auth, rc.cancelRide);
 router.post('/:rideId/unbook', auth, rc.unbookRide)
+router.get('/:rideId/myotp', auth, rc.getMyOtp);
+
 
 module.exports = router;
