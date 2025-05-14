@@ -87,7 +87,6 @@ export default function HomeScreen() {
         },
       });
       const data = await res.json();
-      console.log('Fetched groups:', data);
       if (res.ok) setGroups(data);
       else setGroups([]);
     } catch (err) {
@@ -209,7 +208,7 @@ export default function HomeScreen() {
                   <TouchableOpacity
                     style={styles.gridButton}
                     
-                    onPress={() => { router.push(`groups/${g._id}`); }}
+                    onPress={() => router.push(`groups/${g._id}`)} // Optional: dynamic routing later
                   >
                     <Text style={styles.groupText}>{g.groupName}</Text>
                   </TouchableOpacity>
