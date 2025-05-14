@@ -196,7 +196,6 @@ exports.startRide = async (req, res, next) => {
     if (!user) return res.status(404).json({ message: 'User not found' });
 
     const ride = await Ride.findById(req.params.rideId)
-      .select('+driverValidationOTPs.otp')
       .populate('passengers.userID', 'firstName lastName');
 
     if (!ride) return res.status(404).json({ message: 'Ride not found' });
@@ -210,50 +209,52 @@ exports.startRide = async (req, res, next) => {
       return res.status(400).json({ message: 'Ride not in pending state' });
     }
 
-    const otps = ride.driverValidationOTPs.map(otp => ({
-      userID: otp.userID,
-      otp: otp.otp,
-      name: `${ride.passengers.find(p => p.userID._id.equals(otp.userID))?.userID.firstName} ${ride.passengers.find(p => p.userID._id.equals(otp.userID))?.userID.lastName}`
+    const passengerList = ride.passengers.map(p => ({
+      userID: p.userID._id,
+      name: `${p.userID.firstName} ${p.userID.lastName}`
     }));
 
-    res.json({ otps });
+    return res.json({ passengers: passengerList });
   } catch (err) {
     next(err);
   }
 };
 
+
 // Validate boarding
 exports.validateBoarding = async (req, res, next) => {
-
   try {
-    const ride = await Ride.findById(req.params.rideId).select('+driverValidationOTPs.otp +passengers.otp');
+    const { otp, userID } = req.body;
+    const ride = await Ride.findById(req.params.rideId).select('+driverValidationOTPs.otp');
+
     if (!ride) return res.status(404).json({ message: 'Ride not found' });
 
-    const { otp } = req.body;
+    const match = ride.driverValidationOTPs.find(entry =>
+      entry.userID.toString() === userID && entry.otp === otp
+    );
 
-    const match = ride.driverValidationOTPs.find(entry => entry.otp === otp);
     if (!match) return res.status(400).json({ message: 'Invalid OTP' });
 
-    const userId = match.userID.toString();
-
+    // Invalidate the OTP
     ride.driverValidationOTPs = ride.driverValidationOTPs.map(entry => {
-      if (entry.userID.toString() === userId) return { userID: entry.userID };
+      if (entry.userID.toString() === userID) return { userID: entry.userID }; // clear OTP
       return entry;
     });
 
+    // Optional: Clean passenger's OTP field too
     ride.passengers = ride.passengers.map(p => {
-      if (p.userID.toString() === userId) return { userID: p.userID };
+      if (p.userID.toString() === userID) return { userID: p.userID }; // clear OTP
       return p;
     });
 
+    // If all OTPs validated, mark ride as ongoing
     const pendingOTPs = ride.driverValidationOTPs.filter(entry => entry.otp);
     if (pendingOTPs.length === 0) {
       ride.status = 'ongoing';
     }
 
     await ride.save();
-
-    res.json({ message: 'Boarding validated' });
+    res.json({ message: 'OTP validated' });
   } catch (err) {
     next(err);
   }
@@ -354,6 +355,35 @@ exports.unbookRide = async (req, res, next) => {
       { $set: { message: 'Ride cancelled by user' } }
     );
 
+  } catch (err) {
+    next(err);
+  }
+};
+
+
+// Get OTP for current user (passenger only)
+exports.getMyOtp = async (req, res, next) => {
+  try {
+    const ride = await Ride.findById(req.params.rideId);
+    if (!ride) return res.status(404).json({ message: 'Ride not found' });
+
+    const user = await User.findOne({ firebaseUID: req.user.uid });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    const passenger = ride.passengers.find(passenger => passenger.userID.toString() === user._id.toString());
+    if (!passenger) {
+      return res.status(403).json({ message: 'User is not a passenger in this ride' });
+    }
+
+    console.log(passenger);
+    const otp = passenger.otp;
+    console.log(otp);
+
+    if (otp) {
+      res.json({ otp });
+    } else {
+      res.status(404).json({ message: 'OTP not found for this user' });
+    }
   } catch (err) {
     next(err);
   }

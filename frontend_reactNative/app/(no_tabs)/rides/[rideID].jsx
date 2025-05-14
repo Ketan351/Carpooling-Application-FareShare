@@ -20,6 +20,7 @@ export default function RideStatus() {
   const [otpModalVisible, setOtpModalVisible] = useState(false);
   const [passengerOtps, setPassengerOtps] = useState([]);
   const [userOtp, setUserOtp] = useState('');
+  const [otpInputs, setOtpInputs] = useState({});
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (current) => setUser(current));
@@ -27,53 +28,76 @@ export default function RideStatus() {
   }, []);
 
   useEffect(() => {
-    if (!user || !rideID) {
-      setLoading(false);
-      return;
-    }
-    (async () => {
-      setLoading(true);
-      try {
-        const token = await user.getIdToken();
-        const rideRes = await fetch(`http://localhost:5000/api/rides/${rideID}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        if (!rideRes.ok) throw new Error('Failed to fetch ride');
-        const rideData = await rideRes.json();
-        setRide(rideData);
+  console.log('User OTP changed:', userOtp);  // Logs when userOtp changes
+}, [userOtp]);  // Dependency array will cause this effect to run when userOtp changes
 
-        const driverRes = await fetch(`http://localhost:5000/api/users/isdriver?rideID=${rideID}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        const { isDriver } = await driverRes.json();
-        setIsDriver(isDriver);
-
-        if (!isDriver) {
-          const passenger = rideData.passengers.find(p => p.userID._id.toString() === user.uid);
-          console.log(user.uid);
-          if (passenger) setUserOtp(passenger.otp);
-        }
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [user, rideID]);
-
-  const handleStartRide = async () => {
+ useEffect(() => {
+  if (!user || !rideID) {
+    setLoading(false);
+    return;
+  }
+  (async () => {
+    setLoading(true);
     try {
       const token = await user.getIdToken();
-      const res = await fetch(`http://localhost:5000/api/rides/${rideID}/start`, {
+      const rideRes = await fetch(`http://localhost:5000/api/rides/${rideID}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      const data = await res.json();
-      setPassengerOtps(data.otps);
-      setOtpModalVisible(true);
+      if (!rideRes.ok) throw new Error('Failed to fetch ride');
+      const rideData = await rideRes.json();
+      setRide(rideData);
+
+      const driverRes = await fetch(`http://localhost:5000/api/users/isdriver?rideID=${rideID}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const { isDriver } = await driverRes.json();
+      setIsDriver(isDriver);
+
+      if (!isDriver) {
+        console.log(rideID);
+        const otpRes = await fetch(`http://localhost:5000/api/rides/${rideID}/myotp`, {
+          method : "GET",
+          headers: { Authorization: `Bearer ${token}` }
+        })
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error('Failed to fetch OTP');
+          }
+          return response.json();
+        })
+        .then((data) => {
+          if (data && data.otp) {
+            console.log('OTP received:', data.otp);
+            setUserOtp(data.otp);  // Set OTP to the state
+          } else {
+            console.log('OTP is not found in the response');
+          }
+        });
+      }
+
     } catch (err) {
-      Alert.alert('Error', 'Failed to start ride');
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
-  };
+  })();
+}, [user, rideID]);
+
+
+  const handleStartRide = async () => {
+  try {
+    const token = await user.getIdToken();
+    const res = await fetch(`http://localhost:5000/api/rides/${rideID}/start`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await res.json();
+    setPassengerOtps(data.passengers); // ← Only name & ID, no OTPs
+    setOtpModalVisible(true);
+  } catch (err) {
+    Alert.alert('Error', 'Failed to start ride');
+  }
+};
+
 
   const handleValidateOtp = async (userId, otp) => {
     try {
@@ -84,10 +108,14 @@ export default function RideStatus() {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ userId, otp })
+        body: JSON.stringify({ userID : userId, otp })
       });
-      setPassengerOtps(prev => prev.filter(p => p.userID !== userId));
-      if (passengerOtps.length <= 1) setOtpModalVisible(false);
+      setPassengerOtps(prev => {
+  const updated = prev.filter(p => p.userID !== userId);
+  if (updated.length === 0) setOtpModalVisible(false);
+  return updated;
+});
+
     } catch (err) {
       Alert.alert('Error', 'Invalid OTP');
     }
@@ -119,6 +147,23 @@ export default function RideStatus() {
       Alert.alert('Error', 'Failed to give up seat');
     }
   };
+
+  const OtpItem = ({ item, otp, setOtp, onValidate }) => (
+  <View style={{ marginVertical: 10 }}>
+    <Text style={{ fontWeight: 'bold' }}>{item.name || 'Passenger'}:</Text>
+    <TextInput
+      placeholder="Enter OTP"
+      value={otp}
+      onChangeText={setOtp}
+      keyboardType="numeric"
+      style={{ backgroundColor: '#eee', padding: 8, borderRadius: 5, marginVertical: 6 }}
+    />
+    <TouchableOpacity onPress={onValidate} style={{ backgroundColor: '#8338EC', padding: 10, borderRadius: 6 }}>
+      <Text style={{ color: '#fff', textAlign: 'center' }}>Validate</Text>
+    </TouchableOpacity>
+  </View>
+);
+
 
   if (loading) return <ActivityIndicator size="large" color={COLORS.primary} />;
   if (error || !ride) return <Text style={styles.errorText}>{error || 'Ride not found'}</Text>;
@@ -163,6 +208,13 @@ export default function RideStatus() {
       </View>
     </TouchableOpacity>
 
+{/* Passenger OTP */}
+    {!isDriver && userOtp && (
+  <View >
+    <Text style={{ color: 'black' }}>Your OTP:</Text>
+    <Text style={{ color: 'black' }}>{userOtp}</Text>
+  </View>
+)}
     {/* Ride Details */}
     <FlatList
       ListHeaderComponent={() => (
@@ -222,13 +274,8 @@ export default function RideStatus() {
       contentContainerStyle={{ paddingBottom: 100 }}
     />
 
-    {/* Passenger OTP */}
-    {!isDriver && userOtp && (
-      <View style={styles.otpContainer}>
-        <Text style={styles.otpLabel}>Your OTP:</Text>
-        <Text style={styles.otpValue}>{userOtp}</Text>
-      </View>
-    )}
+    
+
 
     {/* Driver buttons when ride is pending */}
     {isDriver && ride.status === 'pending' && (
@@ -266,27 +313,59 @@ export default function RideStatus() {
 
     {/* OTP Validate Modal for Driver */}
     {isDriver && (
-      <Modal visible={otpModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Validate Passengers</Text>
-            <FlatList
-              data={passengerOtps}
-              keyExtractor={(item) => item.userID.toString()}
-              renderItem={({ item }) => (
-                <View style={styles.otpItem}>
-                  <Text style={styles.passengerName}>{item.name}</Text>
-                  <Text style={styles.otpText}>OTP: {item.otp}</Text>
-                  <TouchableOpacity style={styles.validateButton} onPress={() => handleValidateOtp(item.userID, item.otp)}>
-                    <Text style={styles.validateButtonText}>Validate</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
+  <Modal visible={otpModalVisible} transparent animationType="slide">
+    <View style={styles.modalOverlay}>
+      <View style={styles.modalContent}>
+        <Text style={styles.modalTitle}>Validate Passengers</Text>
+        <FlatList
+          data={passengerOtps}
+          keyExtractor={(item) => item.userID.toString()}
+          extraData={otpInputs}
+          renderItem={({ item }) => (
+            <OtpItem
+              item={item}
+              otp={otpInputs[item.userID] || ''}
+              setOtp={(otp) =>
+                setOtpInputs((prev) => ({ ...prev, [item.userID]: otp }))
+              }
+              onValidate={async () => {
+                try {
+                  const token = await user.getIdToken();
+                  const res = await fetch(
+                    `http://localhost:5000/api/rides/${rideID}/validate`,
+                    {
+                      method: 'POST',
+                      headers: {
+                        Authorization: `Bearer ${token}`,
+                        'Content-Type': 'application/json',
+                      },
+                      body: JSON.stringify({
+                        userID: item.userID,
+                        otp: otpInputs[item.userID],
+                      }),
+                    }
+                  );
+                  if (res.ok) {
+                    setPassengerOtps((prev) =>
+                      prev.filter((p) => p.userID !== item.userID)
+                    );
+                    if (passengerOtps.length <= 1) setOtpModalVisible(false);
+                  } else {
+                    const data = await res.json();
+                    Alert.alert('Invalid OTP', data.message);
+                  }
+                } catch (err) {
+                  Alert.alert('Error', 'Failed to validate OTP');
+                }
+              }}
             />
-          </View>
-        </View>
-      </Modal>
-    )}
+          )}
+        />
+      </View>
+    </View>
+  </Modal>
+)}
+
 
     {/* Give up confirmation modal */}
     <Modal visible={giveUpModalVisible} transparent animationType="slide">
