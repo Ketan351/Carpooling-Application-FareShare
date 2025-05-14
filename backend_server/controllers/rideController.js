@@ -79,11 +79,12 @@ exports.searchRides = async (req, res, next) => {
         { 'passengers.userID': user._id }
       ]
     })
+    .sort({ dateTime: -1 }) 
     .populate({
       path: 'driverID',
       select: 'carName licenseNo reviewScoreDriver totalReviews userID',
       populate: { path: 'userID', select: 'firstName lastName' }
-    })
+    }) 
     .populate('passengers.userID', 'firstName lastName');
 
     return res.json(rides);
