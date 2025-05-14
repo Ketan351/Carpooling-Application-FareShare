@@ -30,7 +30,7 @@ export default function RideList() {
             if (currentUser) {
                 const token = await currentUser.getIdToken();
                 try {
-                    const res = await fetch('http://localhost:5000/api/rides', {
+                    const res = await fetch('http://localhost:5000/api/rides/unrelated', {
                         headers: {
                             'Authorization': `Bearer ${token}`
                         }
@@ -66,7 +66,7 @@ export default function RideList() {
             console.error('Error confirming ride:', error);
         } finally {
             setModalVisible(false);
-            router.push(`${ride.rideID}`);
+            router.push(`/rides/${selectedRide._id}`);
         }
     };
 
@@ -154,11 +154,11 @@ export default function RideList() {
                     style={styles.titleSection}
                     onPress={() => setShowSearch(!showSearch)}
                     >
-                    <Text style={styles.title}>{showSearch ? "Search A Ride?" : "Hide Search Menu"}</Text>
+                    <Text style={styles.title}>{showSearch ? "Hide Search Menu" : "Search A Ride?"}</Text>
                 </TouchableOpacity>
 
                 {/* Search Box */}
-                {!showSearch && (
+                {showSearch && (
                     <View style={styles.searchBox}>
                         {/* Your existing search fields here */}
                         <View style={styles.inputGroup}>

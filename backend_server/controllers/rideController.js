@@ -73,6 +73,42 @@ exports.searchRides = async (req, res, next) => {
   }
 };
 
+exports.searchUnrelatedRides = async (req, res, next) => {
+  try {
+    // 1) Find our User doc
+    const user = await User.findOne({ firebaseUID: req.user.uid });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    // 2) If they have a Driver record, pull its ObjectId
+    const driver = await Driver.findOne({ userID: user._id });
+    const driverObjectId = driver?._id;
+
+    // 3) Build an exclusion filter: no rides where they're driver or listed as a passenger
+    const excludeFilters = [
+      { 'passengers.userID': user._id }
+    ];
+    if (driverObjectId) {
+      excludeFilters.push({ driverID: driverObjectId });
+    }
+
+    // 4) Query with $nor to exclude any matching those filters
+    const rides = await Ride.find({
+      $nor: excludeFilters
+    })
+    .sort({ dateTime: -1 })   // ascending by ride date/time
+    
+    .populate({
+      path: 'driverID',
+      select: 'carName licenseNo reviewScoreDriver totalReviews userID',
+      populate: { path: 'userID', select: 'firstName lastName' }
+    })
+    .populate('passengers.userID', 'firstName lastName');
+
+    return res.json(rides);
+  } catch (err) {
+    next(err);
+  }
+};
 
 exports.getRideById = async (req, res, next) => {
   try {

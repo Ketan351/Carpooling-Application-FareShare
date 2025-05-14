@@ -3,6 +3,7 @@ const auth = require('../middlewares/authMiddleware');
 const rc = require('../controllers/rideController');
 
 router.post('/', auth, rc.createRide);
+router.get('/unrelated',   auth, rc.searchUnrelatedRides);
 router.get('/', auth, rc.searchRides);
 router.get('/:rideId', auth, rc.getRideById);
 router.post('/:rideId/book', auth, rc.bookRide);
