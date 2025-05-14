@@ -21,3 +21,18 @@ exports.createDriver = async (req, res) => {
     res.status(500).json({ message: 'Server error creating driver' });
   }
 };
+
+exports.getDriver = async (req, res) => {
+  try {
+    const user = await User.findOne({ firebaseUID: req.params.driverID });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    const driver = await Driver.findOne({ userID: user._id });
+    if (!driver) return res.status(404).json({ message: 'Driver not found' });
+
+    res.status(200).json({ driverId: driver._id });
+  } catch (err) {
+    console.error("Error fetching driver:", err);
+    res.status(500).json({ message: 'Server error', error: err.message });
+  }
+};

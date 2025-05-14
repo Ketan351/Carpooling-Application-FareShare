@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
-const auth = require('../middlewares/authMiddleware'); // ✅ Use existing middleware
+const auth = require('../middlewares/authMiddleware'); 
 const Driver = require('../models/Driver');
 const User = require('../models/User');
+const dc = require('../controllers/driverController');
 
 // Create a new driver entry
 router.post('/', auth, async (req, res) => {
@@ -34,5 +35,6 @@ router.post('/', auth, async (req, res) => {
   }
 });
 
+router.get('/:driverID', auth, dc.getDriver);
 
 module.exports = router;

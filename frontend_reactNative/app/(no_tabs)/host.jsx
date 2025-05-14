@@ -41,19 +41,28 @@ export default function HostList() {
 
   useEffect(() => {
   const fetchDriverId = async () => {
-    if (!user) return;
-    try {
-      const res = await fetch(`http://localhost:5000/api/drivers/byUser/${user.uid}`);
-      const data = await res.json();
-      if (res.ok) {
-        setDriverId(data.driverId); // assuming backend returns { driverId }
-      } else {
-        console.error(data.message);
-      }
-    } catch (err) {
-      console.error("Failed to fetch driver ID", err);
+  if (!user) return;
+  try {
+    const token = await user.getIdToken(); 
+    const res = await fetch(`http://localhost:5000/api/drivers/${user.uid}`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    const data = await res.json();
+    console.log(data);
+    if (res.ok) {
+      setDriverId(data.driverId); 
+    } else {
+      console.error(data.message);
     }
-  };
+  } catch (err) {
+    console.error("Failed to fetch driver ID", err);
+  }};
+
   fetchDriverId();
 }, [user]);
 
