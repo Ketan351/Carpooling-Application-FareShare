@@ -28,49 +28,61 @@ export default function RideStatus() {
   }, []);
 
   useEffect(() => {
-    if (!user || !rideID) {
-      setLoading(false);
-      return;
-    }
-    (async () => {
-      setLoading(true);
-      try {
-        const token = await user.getIdToken();
-        const rideRes = await fetch(`http://localhost:5000/api/rides/${rideID}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        if (!rideRes.ok) throw new Error('Failed to fetch ride');
-        const rideData = await rideRes.json();
-        setRide(rideData);
+  console.log('User OTP changed:', userOtp);  // Logs when userOtp changes
+}, [userOtp]);  // Dependency array will cause this effect to run when userOtp changes
 
-        const driverRes = await fetch(`http://localhost:5000/api/users/isdriver?rideID=${rideID}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        const { isDriver } = await driverRes.json();
-        setIsDriver(isDriver);
-
-        if (!isDriver) {
-          console.log(rideID);
-  const otpRes = await fetch(`http://localhost:5000/api/rides/${rideID}/myotp`, {
-    headers: { Authorization: `Bearer ${token}` }
-  });
-  console.log(otpRes);
-  if (otpRes.ok) {
-    const { otp } = await otpRes.json();
-    setUserOtp(otp);
-    console.log("userOtp:", userOtp);
-    console.log("isDriver:", isDriver);
+ useEffect(() => {
+  if (!user || !rideID) {
+    setLoading(false);
+    return;
   }
-}
+  (async () => {
+    setLoading(true);
+    try {
+      const token = await user.getIdToken();
+      const rideRes = await fetch(`http://localhost:5000/api/rides/${rideID}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!rideRes.ok) throw new Error('Failed to fetch ride');
+      const rideData = await rideRes.json();
+      setRide(rideData);
 
+      const driverRes = await fetch(`http://localhost:5000/api/users/isdriver?rideID=${rideID}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const { isDriver } = await driverRes.json();
+      setIsDriver(isDriver);
 
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
+      if (!isDriver) {
+        console.log(rideID);
+        const otpRes = await fetch(`http://localhost:5000/api/rides/${rideID}/myotp`, {
+          method : "GET",
+          headers: { Authorization: `Bearer ${token}` }
+        })
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error('Failed to fetch OTP');
+          }
+          return response.json();
+        })
+        .then((data) => {
+          if (data && data.otp) {
+            console.log('OTP received:', data.otp);
+            setUserOtp(data.otp);  // Set OTP to the state
+          } else {
+            console.log('OTP is not found in the response');
+          }
+        });
       }
-    })();
-  }, [user, rideID]);
+
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  })();
+}, [user, rideID]);
+
 
   const handleStartRide = async () => {
   try {
@@ -196,6 +208,13 @@ export default function RideStatus() {
       </View>
     </TouchableOpacity>
 
+{/* Passenger OTP */}
+    {!isDriver && userOtp && (
+  <View >
+    <Text style={{ color: 'black' }}>Your OTP:</Text>
+    <Text style={{ color: 'black' }}>{userOtp}</Text>
+  </View>
+)}
     {/* Ride Details */}
     <FlatList
       ListHeaderComponent={() => (
@@ -255,13 +274,8 @@ export default function RideStatus() {
       contentContainerStyle={{ paddingBottom: 100 }}
     />
 
-    {/* Passenger OTP */}
-    {!isDriver && userOtp && (
-      <View style={styles.otpContainer}>
-        <Text style={styles.otpLabel}>Your OTP:</Text>
-        <Text style={styles.otpValue}>{userOtp}</Text>
-      </View>
-    )}
+    
+
 
     {/* Driver buttons when ride is pending */}
     {isDriver && ride.status === 'pending' && (
