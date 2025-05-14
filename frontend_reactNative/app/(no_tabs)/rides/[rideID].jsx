@@ -56,7 +56,7 @@ export default function RideStatus() {
       const { isDriver } = await driverRes.json();
       setIsDriver(isDriver);
 
-      if (!isDriver) {
+      if (!isDriver && rideData.status === 'pending') {
         console.log(rideID);
         const otpRes = await fetch(`http://localhost:5000/api/rides/${rideID}/myotp`, {
           method : "GET",

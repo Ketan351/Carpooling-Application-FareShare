@@ -372,6 +372,9 @@ exports.getMyOtp = async (req, res, next) => {
       return res.status(403).json({ message: 'User is not a passenger in this ride' });
     }
 
+    if (ride.status !== 'pending') {
+      return res.status(400).json({ message: 'OTP not available for non-pending rides' }); }
+
     console.log(passenger);
     const otp = passenger.otp;
     console.log(otp);
