@@ -164,6 +164,15 @@ export default function RideStatus() {
       if (!res.ok) throw new Error('Failed to start ride');
       setRide(prev => ({ ...prev, status: 'ongoing' }));
       setOtpModalVisible(false);
+      router.push({
+    pathname: '/mapview',
+    params: {
+      from: JSON.stringify(ride.fromCoordinates),
+      to: JSON.stringify(ride.toCoordinates),
+      driverId: ride.driverID?._id ?? '',
+      isDriver: true
+    }
+  });
     } catch (err) {
       Alert.alert('Error', 'Could not start ride. Please try again.');
     }
@@ -343,9 +352,20 @@ export default function RideStatus() {
     {/* Rider buttons */}
         {!isDriver && ride.status !== 'completed' && (
           <View style={styles.driverButtonsContainer}>
-            <TouchableOpacity style={[styles.driverActionButton, { backgroundColor: '#06D6A0' }]} onPress={() => router.push(`/map/${rideID}`)}>
-              <Text style={styles.driverActionButtonText}>Check Map</Text>
-            </TouchableOpacity>
+            <TouchableOpacity
+  style={[styles.driverActionButton, { backgroundColor: '#06D6A0' }]}
+  onPress={() => {
+    router.push({
+      pathname: '/mapview',
+      params: {
+        from: JSON.stringify(ride.fromCoordinates),
+        to: JSON.stringify(ride.toCoordinates),
+        isDriver: false
+      }
+    });
+  }}>
+  <Text style={styles.driverActionButtonText}>Check Map</Text>
+</TouchableOpacity>
             <TouchableOpacity style={[styles.driverActionButton, { backgroundColor: '#EF476F' }]} onPress={() => setGiveUpModalVisible(true)}>
               <Text style={styles.driverActionButtonText}>Give Up Seat</Text>
             </TouchableOpacity>

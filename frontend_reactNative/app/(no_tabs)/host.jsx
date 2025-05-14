@@ -9,10 +9,7 @@ import { auth } from '../firebaseConfig';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { Feather } from '@expo/vector-icons';
 import { fetchPlaceSuggestions } from '../utils/locationService.js';
-import MapboxGL from '@rnmapbox/maps';
 
-
-const GOOGLE_API_KEY = 'AIzaSyD5vXkD0-zzRqW1vBEMG2GrX_dltRG11vg';
 
 export default function HostList() {
   const [from, setFrom] = useState('');
@@ -130,14 +127,6 @@ const handleToSelect = (item) => {
       Alert.alert("Success", "Your ride was hosted successfully!");
       setConfirmVisible(false);
       router.push(`/rides/${result._id}`); // or navigate elsewhere
-       router.push({
-  pathname: '/mapview',
-  params: {
-    from: JSON.stringify(fromcoordinates),
-    to: JSON.stringify(tocoordinates),
-    driverId: driverId,
-  }
-});
 
     } catch (err) {
       console.error("Ride creation error:", err);

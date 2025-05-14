@@ -6,7 +6,7 @@ import { auth } from '../firebaseConfig';
 mapboxgl.accessToken = 'pk.eyJ1Ijoia2V0YW4zNTEiLCJhIjoiY21hbHVva2pnMGN6ajJrcHJ4ejdleGUwZCJ9.V1OW8gbg8Pdo1nhJD-a3Fw';
 
 export default function MapViewScreen() {
-  const { from, to } = useLocalSearchParams();
+  const { from, to,isDriver,driverId } = useLocalSearchParams();
   const fromCoord = JSON.parse(from);
   const toCoord = JSON.parse(to);
   const mapContainer = useRef(null);
@@ -151,20 +151,21 @@ export default function MapViewScreen() {
         gap: '20px',
         zIndex: 1,
       }}>
-        <button
-          onClick={() => setShowRating(true)}
-          style={{
-            padding: '18px 48px',
-            backgroundColor: 'green',
-            color: 'white',
-            border: 'none',
-            borderRadius: '8px',
-            fontWeight: 'bold',
-            cursor: 'pointer'
-          }}
-        >
-          Complete
-        </button>
+        {isDriver === 'true' && (
+    <button
+      onClick={() => setShowRating(true)}
+      style={{
+        padding: '18px 48px',
+        backgroundColor: 'green',
+        color: 'white',
+        border: 'none',
+        borderRadius: '8px',
+        fontWeight: 'bold',
+        cursor: 'pointer'
+      }}>
+      Complete
+    </button>
+  )}
 
         <button onClick={async () => {
           if (!userLocation) {
