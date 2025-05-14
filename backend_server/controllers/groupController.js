@@ -46,8 +46,7 @@ exports.getGroups = async (req, res, next) => {
 exports.getGroupById = async (req, res, next) => {
   try {
 
-    const { groupID } = req.params;
-    console.log('Received request for group with ID:', groupID);
+    const { groupID } = req.body;
     const group = await Group.findById(groupID).populate('users');
     if (!group) return res.status(404).json({ message: 'Group not found' });
 
