@@ -16,14 +16,16 @@ export default function RideStatus() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [giveUpModalVisible, setGiveUpModalVisible] = useState(false);
+  const [isDriver, setIsDriver] = useState(false);
+  const [otpModalVisible, setOtpModalVisible] = useState(false);
+  const [passengerOtps, setPassengerOtps] = useState([]);
+  const [userOtp, setUserOtp] = useState('');
 
-  // Auth listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (current) => setUser(current));
     return unsubscribe;
   }, []);
 
-  // Fetch ride details
   useEffect(() => {
     if (!user || !rideID) {
       setLoading(false);
@@ -33,17 +35,25 @@ export default function RideStatus() {
       setLoading(true);
       try {
         const token = await user.getIdToken();
-        const res = await fetch(`http://localhost:5000/api/rides/${rideID}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
+        const rideRes = await fetch(`http://localhost:5000/api/rides/${rideID}`, {
+          headers: { Authorization: `Bearer ${token}` }
         });
-        if (!res.ok) throw new Error(`Server responded ${res.status}`);
-        const data = await res.json();
-        setRide(data);
+        if (!rideRes.ok) throw new Error('Failed to fetch ride');
+        const rideData = await rideRes.json();
+        setRide(rideData);
+
+        const driverRes = await fetch(`http://localhost:5000/api/users/isdriver?rideID=${rideID}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const { isDriver } = await driverRes.json();
+        setIsDriver(isDriver);
+
+        if (!isDriver) {
+          const passenger = rideData.passengers.find(p => p.userID._id.toString() === user.uid);
+          console.log(user.uid);
+          if (passenger) setUserOtp(passenger.otp);
+        }
       } catch (err) {
-        console.error('Failed to fetch ride:', err);
         setError(err.message);
       } finally {
         setLoading(false);
@@ -51,43 +61,68 @@ export default function RideStatus() {
     })();
   }, [user, rideID]);
 
-  // Give up seat
+  const handleStartRide = async () => {
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`http://localhost:5000/api/rides/${rideID}/start`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      setPassengerOtps(data.otps);
+      setOtpModalVisible(true);
+    } catch (err) {
+      Alert.alert('Error', 'Failed to start ride');
+    }
+  };
+
+  const handleValidateOtp = async (userId, otp) => {
+    try {
+      const token = await user.getIdToken();
+      await fetch(`http://localhost:5000/api/rides/${rideID}/validate`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ userId, otp })
+      });
+      setPassengerOtps(prev => prev.filter(p => p.userID !== userId));
+      if (passengerOtps.length <= 1) setOtpModalVisible(false);
+    } catch (err) {
+      Alert.alert('Error', 'Invalid OTP');
+    }
+  };
+
+  const handleCancelRide = async () => {
+    try {
+      const token = await user.getIdToken();
+      await fetch(`http://localhost:5000/api/rides/${rideID}/cancel`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      router.push(`/rides/${rideID}`);
+    } catch (err) {
+      Alert.alert('Error', 'Failed to cancel ride');
+    }
+  };
+
   const handleGiveUpSeat = async () => {
     setGiveUpModalVisible(false);
     try {
       const token = await user.getIdToken();
-      const res = await fetch(`http://localhost:5000/api/rides/${rideID}/unbook`, {
+      await fetch(`http://localhost:5000/api/rides/${rideID}/unbook`, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
+        headers: { Authorization: `Bearer ${token}` }
       });
-      if (!res.ok) throw new Error(`Server responded ${res.status}`);
       router.replace('/');
     } catch (err) {
-      console.error(err);
-      Alert.alert('Error', 'Something went wrong while giving up your seat.');
+      Alert.alert('Error', 'Failed to give up seat');
     }
   };
 
-  if (loading) {
-    return (
-      <SafeAreaView style={SHARED.container}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-      </SafeAreaView>
-    );
-  }
+  if (loading) return <ActivityIndicator size="large" color={COLORS.primary} />;
+  if (error || !ride) return <Text style={styles.errorText}>{error || 'Ride not found'}</Text>;
 
-  if (error || !ride) {
-    return (
-      <SafeAreaView style={SHARED.container}>
-        <Text style={styles.errorText}>{error ?? 'Ride not found.'}</Text>
-      </SafeAreaView>
-    );
-  }
-
-  // Status color mapping
   let statusColor = 'rgba(255,209,102,0.77)';
   switch (ride.status.toLowerCase()) {
     case 'ongoing': statusColor = 'rgba(131,56,236,0.3)'; break;
@@ -97,130 +132,178 @@ export default function RideStatus() {
 
   return (
     <SafeAreaView style={SHARED.container}>
-      <LinearGradient colors={[ '#af96ff', '#FFFFFF' ]} style={{ flex: 1 }}>
-        {/* Header */}
-        <TouchableOpacity onPress={() => router.push('/')}> 
-          <View style={SHARED.header}>
-            <Image
-              source={require('@/assets/images/fareshare/logo.png')}
-              style={SHARED.logoImage}
-            />
-            <Text style={SHARED.logoText}>FareShare</Text>
-            <View style={styles.headerRight}>
-              {user ? (
-                <>
-                  <Text style={styles.userEmail}>{user.email.split('@')[0]}</Text>
-                  <TouchableOpacity onPress={() => signOut(auth)}>
-                    <Feather name="log-out" size={22} color="black" />
-                  </TouchableOpacity>
-                </>
-              ) : (
-                <>
-                  <TouchableOpacity onPress={() => router.push('/login')}>
-                    <Feather name="log-in" size={22} color="black" />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => router.push('/register')}>
-                    <Feather name="user-plus" size={22} color="black" />
-                  </TouchableOpacity>
-                </>
-              )}
-            </View>
-          </View>
-        </TouchableOpacity>
+      <LinearGradient colors={['#af96ff', '#FFFFFF']} style={{ flex: 1 }}>
+    {/* Header */}
+    <TouchableOpacity onPress={() => router.push('/')}>
+      <View style={SHARED.header}>
+        {/* Logo and Title */}
+        <Image source={require('@/assets/images/fareshare/logo.png')} style={SHARED.logoImage} />
+        <Text style={SHARED.logoText}>FareShare</Text>
 
-        {/* Ride + Driver Details */}
-        <FlatList
-          ListHeaderComponent={() => (
+        {/* User Info */}
+        <View style={styles.headerRight}>
+          {user ? (
             <>
-              <View style={styles.titleSection}>
-                <Text style={styles.title}>Ride Details</Text>
-              </View>
-
-              <View style={styles.hostDetails}>
-                <Image
-                  source={require('@/assets/images/fareshare/default_icon.png')}
-                  style={styles.driverImage}
-                />
-                <View style={styles.driverInfo}>
-                  <Text style={styles.driverName}>
-                    {ride.driverID?.userID
-                      ? `${ride.driverID.userID.firstName} ${ride.driverID.userID.lastName}`
-                      : 'Unknown Driver'}
-                  </Text>
-                  <Text style={styles.meta}>Car: {ride.driverID?.carName ?? '–'}</Text>
-                  <Text style={styles.meta}>
-                    Rating: {ride.driverID?.reviewScoreDriver ?? '–'} ⭐ ({ride.driverID?.totalReviews ?? 0}) 
-                  </Text>
-                </View>
-              </View>
-
-              <View style={[styles.rideDetailsSection, { backgroundColor: statusColor }]}> 
-                <Text style={styles.status}>Status: {ride.status}</Text>
-                <View style={styles.detailsRow}>
-                  <View style={styles.detailsLeft}>
-                    <Text style={styles.route}>From: {ride.from} ➔ To: {ride.to}</Text>
-                    <Text style={styles.meta}>Date & Time:</Text>
-                    <Text style={styles.metaSecondary}>{new Date(ride.dateTime).toLocaleString()}</Text>
-                  </View>
-                  <View style={styles.detailsRight}>
-                    <View style={styles.highlightRow}>
-                      <View style={styles.highlightBox}>
-                        <Text style={styles.highlightLabel}>NZ$</Text>
-                        <Text style={styles.highlightValue}>{ride.cost}</Text>
-                      </View>
-                      <View style={styles.highlightBox}>
-                        <Text style={styles.highlightLabel}>Seats</Text>
-                        <Text style={styles.highlightValue}>{ride.seats}</Text>
-                      </View>
-                    </View>
-                  </View>
-                </View>
-              </View>
-              <Text style={styles.passengerTitle}>Passenger Details</Text>
+              <Text style={styles.userEmail}>{user.email.split('@')[0]}</Text>
+              <TouchableOpacity onPress={() => signOut(auth)}>
+                <Feather name="log-out" size={22} color="black" />
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <TouchableOpacity onPress={() => router.push('/login')}>
+                <Feather name="log-in" size={22} color="black" />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push('/register')}>
+                <Feather name="user-plus" size={22} color="black" />
+              </TouchableOpacity>
             </>
           )}
-          data={ride.passengers}
-          keyExtractor={item => item.userID._id.toString()}
-          renderItem={({ item }) => (
-            <View style={styles.passengerCard}>
-              <Image
-                source={require('@/assets/images/fareshare/logo.png')}
-                style={styles.passengerImage}
-              />
-              <Text style={styles.passengerName}>{item.userID.firstName} {item.userID.lastName}</Text>
-            </View>
-          )}
-          contentContainerStyle={{ paddingBottom: 100 }}
-        />
+        </View>
+      </View>
+    </TouchableOpacity>
 
-        {/* Give-Up / Back Button */}
-        {ride.status !== 'completed' ? (
-          <TouchableOpacity style={styles.cancelButton} onPress={() => setGiveUpModalVisible(true)}>
-            <Text style={styles.cancelText}>Give up Seat</Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity style={[styles.cancelButton, { backgroundColor: '#06D6A0' }]} onPress={() => router.push('/')}> 
-            <Text style={styles.cancelText}>Back to Home</Text>
-          </TouchableOpacity>
-        )}
+    {/* Ride Details */}
+    <FlatList
+      ListHeaderComponent={() => (
+        <>
+          {/* Ride info */}
+          <View style={styles.titleSection}>
+            <Text style={styles.title}>Ride Details</Text>
+          </View>
 
-        {/* Confirmation Modal */}
-        <Modal visible={giveUpModalVisible} transparent animationType="slide">
-          <View style={styles.modalOverlay}>
-            <TouchableOpacity style={styles.modalBackdrop} onPress={() => setGiveUpModalVisible(false)} />
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>Give Up Seat</Text>
-              <Text style={styles.modalMessage}>Are you sure you want to give up your seat?</Text>
-              <TouchableOpacity style={styles.confirmButton} onPress={handleGiveUpSeat}>
-                <Text style={styles.confirmText}>Confirm</Text>
-              </TouchableOpacity>
+          <View style={styles.hostDetails}>
+            <Image source={require('@/assets/images/fareshare/default_icon.png')} style={styles.driverImage} />
+            <View style={styles.driverInfo}>
+              <Text style={styles.driverName}>
+                {ride.driverID?.userID
+                  ? `${ride.driverID.userID.firstName} ${ride.driverID.userID.lastName}`
+                  : 'Unknown Driver'}
+              </Text>
+              <Text style={styles.meta}>Car: {ride.driverID?.carName ?? '–'}</Text>
+              <Text style={styles.meta}>Rating: {ride.driverID?.reviewScoreDriver ?? '–'} ⭐ ({ride.driverID?.totalReviews ?? 0})</Text>
             </View>
           </View>
-        </Modal>
-      </LinearGradient>
-    </SafeAreaView>
-  );
-}
+
+          <View style={[styles.rideDetailsSection, { backgroundColor: statusColor }]}>
+            <Text style={styles.status}>Status: {ride.status}</Text>
+            <View style={styles.detailsRow}>
+              <View style={styles.detailsLeft}>
+                <Text style={styles.route}>From: {ride.from} ➔ To: {ride.to}</Text>
+                <Text style={styles.meta}>Date & Time:</Text>
+                <Text style={styles.metaSecondary}>{new Date(ride.dateTime).toLocaleString()}</Text>
+              </View>
+              <View style={styles.detailsRight}>
+                <View style={styles.highlightRow}>
+                  <View style={styles.highlightBox}>
+                    <Text style={styles.highlightLabel}>NZ$</Text>
+                    <Text style={styles.highlightValue}>{ride.cost}</Text>
+                  </View>
+                  <View style={styles.highlightBox}>
+                    <Text style={styles.highlightLabel}>Seats</Text>
+                    <Text style={styles.highlightValue}>{ride.seats}</Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          <Text style={styles.passengerTitle}>Passenger Details</Text>
+        </>
+      )}
+      data={ride.passengers}
+      keyExtractor={(item) => item.userID._id.toString()}
+      renderItem={({ item }) => (
+        <View style={styles.passengerCard}>
+          <Image source={require('@/assets/images/fareshare/logo.png')} style={styles.passengerImage} />
+          <Text style={styles.passengerName}>{item.userID.firstName} {item.userID.lastName}</Text>
+        </View>
+      )}
+      contentContainerStyle={{ paddingBottom: 100 }}
+    />
+
+    {/* Passenger OTP */}
+    {!isDriver && userOtp && (
+      <View style={styles.otpContainer}>
+        <Text style={styles.otpLabel}>Your OTP:</Text>
+        <Text style={styles.otpValue}>{userOtp}</Text>
+      </View>
+    )}
+
+    {/* Driver buttons when ride is pending */}
+    {isDriver && ride.status === 'pending' && (
+  <View style={styles.driverButtonsContainer}>
+    <TouchableOpacity 
+      style={[styles.driverActionButton, { backgroundColor: '#06D6A0' }]} // Green background for Start
+      onPress={handleStartRide}
+    >
+      <Text style={styles.driverActionButtonText}>Start Ride</Text>
+    </TouchableOpacity>
+    <TouchableOpacity 
+      style={[styles.driverActionButton, { backgroundColor: '#EF476F' }]} // Red background for Cancel
+      onPress={handleCancelRide}
+    >
+      <Text style={styles.driverActionButtonText}>Cancel Ride</Text>
+    </TouchableOpacity>
+  </View>
+)}
+
+
+
+    {/* Passenger give up seat button */}
+    {!isDriver && ride.status !== 'completed' && (
+      <TouchableOpacity style={styles.cancelButton} onPress={() => setGiveUpModalVisible(true)}>
+        <Text style={styles.cancelText}>Give up Seat</Text>
+      </TouchableOpacity>
+    )}
+
+    {/* Completed ride back / Cancelled ride button */}
+    {ride && (ride.status === 'completed' || ride.status === 'cancelled')  && (
+      <TouchableOpacity style={[styles.cancelButton, { backgroundColor: '#06D6A0' }]} onPress={() => router.push('/')}>
+        <Text style={styles.cancelText}>Back to Home</Text>
+      </TouchableOpacity>
+    )}
+
+    {/* OTP Validate Modal for Driver */}
+    {isDriver && (
+      <Modal visible={otpModalVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Validate Passengers</Text>
+            <FlatList
+              data={passengerOtps}
+              keyExtractor={(item) => item.userID.toString()}
+              renderItem={({ item }) => (
+                <View style={styles.otpItem}>
+                  <Text style={styles.passengerName}>{item.name}</Text>
+                  <Text style={styles.otpText}>OTP: {item.otp}</Text>
+                  <TouchableOpacity style={styles.validateButton} onPress={() => handleValidateOtp(item.userID, item.otp)}>
+                    <Text style={styles.validateButtonText}>Validate</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            />
+          </View>
+        </View>
+      </Modal>
+    )}
+
+    {/* Give up confirmation modal */}
+    <Modal visible={giveUpModalVisible} transparent animationType="slide">
+      <View style={styles.modalOverlay}>
+        <TouchableOpacity style={styles.modalBackdrop} onPress={() => setGiveUpModalVisible(false)} />
+        <View style={styles.modalContent}>
+          <Text style={styles.modalTitle}>Give Up Seat</Text>
+          <Text style={styles.modalMessage}>Are you sure you want to give up your seat?</Text>
+          <TouchableOpacity style={styles.confirmButton} onPress={handleGiveUpSeat}>
+            <Text style={styles.confirmText}>Confirm</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
+  </LinearGradient>
+</SafeAreaView>
+  );}
 
 const styles = StyleSheet.create({
   headerRight: {
@@ -324,5 +407,23 @@ const styles = StyleSheet.create({
   },
   confirmText: {
     color: '#fff', fontWeight: 'bold', fontSize: 16
-  }
+  },
+driverButtonsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    margin: 16, // Optional: You can adjust the margins if necessary
+  },
+  driverActionButton: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginHorizontal: 8, // Adds space between buttons
+  },
+  driverActionButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
 });
+

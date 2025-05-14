@@ -5,7 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 mapboxgl.accessToken = 'pk.eyJ1Ijoia2V0YW4zNTEiLCJhIjoiY21hbHVva2pnMGN6ajJrcHJ4ejdleGUwZCJ9.V1OW8gbg8Pdo1nhJD-a3Fw';
 
 export default function MapViewScreen() {
-  const { from, to } = useLocalSearchParams();
+  const { from, to, driverId } = useLocalSearchParams();
   const fromCoord = JSON.parse(from); // [lng, lat]
   const toCoord = JSON.parse(to);
   const mapContainer = useRef(null);
@@ -176,7 +176,7 @@ return (
                 await fetch('http://localhost:5000/api/review', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ driverId: new URLSearchParams(window.location.search).get('driverId'), stars: rating }) // replace with actual driverId
+                  body: JSON.stringify({ driverId : driverId, stars : rating }) 
                 });
                 setShowRating(false);
                 window.location.href = '/';

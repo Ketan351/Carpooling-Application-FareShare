@@ -132,6 +132,41 @@ exports.bookRide = async (req, res, next) => {
   }
 };
 
+// Add these methods to rideController.js
+
+// Start Ride (Driver only)
+exports.startRide = async (req, res, next) => {
+  try {
+    const user = await User.findOne({ firebaseUID: req.user.uid });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    const ride = await Ride.findById(req.params.rideId)
+      .select('+driverValidationOTPs.otp')
+      .populate('passengers.userID', 'firstName lastName');
+
+    if (!ride) return res.status(404).json({ message: 'Ride not found' });
+
+    const driver = await Driver.findOne({ userID: user._id });
+    if (!driver || !ride.driverID.equals(driver._id)) {
+      return res.status(403).json({ message: 'Only driver can start ride' });
+    }
+
+    if (ride.status !== 'pending') {
+      return res.status(400).json({ message: 'Ride not in pending state' });
+    }
+
+    const otps = ride.driverValidationOTPs.map(otp => ({
+      userID: otp.userID,
+      otp: otp.otp,
+      name: `${ride.passengers.find(p => p.userID._id.equals(otp.userID))?.userID.firstName} ${ride.passengers.find(p => p.userID._id.equals(otp.userID))?.userID.lastName}`
+    }));
+
+    res.json({ otps });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // Validate boarding
 exports.validateBoarding = async (req, res, next) => {
 
@@ -177,7 +212,14 @@ exports.completeRide = async (req, res, next) => {
 
     const ride = await Ride.findById(req.params.rideId).populate('driverID');
     if (!ride) return res.status(404).json({ message: 'Ride not found' });
-    if (ride.driverID.userID.toString() !== req.user.uid) {
+
+    const user = await User.findOne({ firebaseUID: req.user.uid });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    const driver = await Driver.findOne({ userID: user._id });
+    if (!driver) return res.status(403).json({ message: 'Not a driver' });
+
+    if (ride.driverID.userID.toString() !== driver) {
       return res.status(403).json({ message: 'Only the driver can complete the ride' });
     }
 
@@ -204,7 +246,11 @@ exports.cancelRide = async (req, res, next) => {
 
     const ride = await Ride.findById(req.params.rideId).populate('driverID');
     if (!ride) return res.status(404).json({ message: 'Ride not found' });
-    if (ride.driverID.userID.toString() !== req.user.uid) {
+
+    const user = await User.findOne({ firebaseUID: req.user.uid });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    if (ride.driverID.userID.toString() !== user._id.toString()) {
       return res.status(403).json({ message: 'Only the driver can cancel the ride' });
     }
 
@@ -229,7 +275,10 @@ exports.unbookRide = async (req, res, next) => {
     const ride = await Ride.findById(req.params.rideId);
     if (!ride || ride.status !== 'pending') return res.status(400).json({ message: 'Ride not available' });
 
-    const passengerIndex = ride.passengers.findIndex(p => p.userID.toString() === req.user.uid);
+    const user = await User.findOne({ firebaseUID: req.user.uid });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    
+    const passengerIndex = ride.passengers.findIndex(p => p.userID.toString() === user._id.toString());
     if (passengerIndex === -1) {
       return res.status(403).json({ message: 'User is not a passenger in this ride' });
     }
@@ -242,7 +291,7 @@ exports.unbookRide = async (req, res, next) => {
     res.json({ message: 'Ride unbooked successfully' });
 
     await RideHistory.updateOne(
-      { rideID: ride._id, userID: req.user.uid },
+      { rideID: ride._id, userID: user._id },
       { $set: { message: 'Ride cancelled by user' } }
     );
 

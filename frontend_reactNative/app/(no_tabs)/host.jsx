@@ -129,19 +129,13 @@ const handleToSelect = (item) => {
     
       Alert.alert("Success", "Your ride was hosted successfully!");
       setConfirmVisible(false);
-      //router.replace('/'); // or navigate elsewhere
-      router.push({
-  pathname: '/mapview',
-  params: {
-    from: JSON.stringify(fromcoordinates),
-    to: JSON.stringify(tocoordinates),
-    driverId: driverId,
-  }
-});
+      router.push(`/rides/${result._id}`); // or navigate elsewhere
+      
+      /*router.push({ pathname: '/mapview', params: {from: JSON.stringify(fromcoordinates),to: JSON.stringify(tocoordinates),driverId: driverId,}); */
     } catch (err) {
       console.error("Ride creation error:", err);
       Alert.alert('Error', err.message || 'Something went wrong');
-    }
+    } 
   };
 
   const onChangeDate = (event, selectedDate) => {

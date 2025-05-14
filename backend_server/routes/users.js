@@ -1,10 +1,11 @@
 const router = require('express').Router();
 const auth = require('../middlewares/authMiddleware');
-const { syncUser } = require('../controllers/userController');
+const { syncUser, isDriver } = require('../controllers/userController');
 const User = require('../models/User');
 
 router.post('/', auth, syncUser);
 
+router.get('/isdriver', auth, isDriver);
 router.get('/me', auth, async (req, res) => {
   try {
     console.log("Decoded Firebase UID:", req.user?.uid);
