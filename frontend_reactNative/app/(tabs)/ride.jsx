@@ -154,7 +154,7 @@ export default function RideList() {
                     style={styles.titleSection}
                     onPress={() => setShowSearch(!showSearch)}
                     >
-                    <Text style={styles.title}>{showSearch ? "Hide Search Menu" : "Search A Ride?"}</Text>
+                    <Text style={styles.title}>{showSearch ? "Hide Search Menu" : "▼ Search A Ride?"}</Text>
                 </TouchableOpacity>
 
                 {/* Search Box */}

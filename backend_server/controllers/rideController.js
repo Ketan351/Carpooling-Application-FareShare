@@ -3,6 +3,8 @@ const Ride = require('../models/Ride');
 const RideHistory = require('../models/RideHistory');
 const Driver = require('../models/Driver');
 const User = require('../models/User');
+const Group        = require('../models/Group');
+const Notification = require('../models/Notification');
 
 // Create a new ride (driver only)
 exports.createRide = async (req, res, next) => {
@@ -25,6 +27,23 @@ exports.createRide = async (req, res, next) => {
     const driverUser = await User.findById(driver.userID);
     const existingHistory = await RideHistory.findOne({ rideID: ride._id, userID: driver.userID });
     if (!existingHistory) {await RideHistory.create({ userID: driver.userID, rideID: ride._id, driverName: `${driverUser.firstName} ${driverUser.lastName}`, message: 'Ride created by driver' });
+    }
+
+    const groups = await Group.find({ users: driver.userID }).select('users');
+    const allNotifs = [];
+    groups.forEach(g => {
+      g.users
+        .filter(u => !u.equals(driver.userID))
+        .forEach(u => {
+          allNotifs.push({
+            userID:  u,
+            groupID: g._id,
+            rideID:  ride._id
+          });
+      });
+    });
+    if (allNotifs.length > 0) {
+      await Notification.insertMany(allNotifs);
     }
 
     res.status(201).json(ride);
@@ -265,6 +284,8 @@ exports.completeRide = async (req, res, next) => {
     ride.status = 'completed';
     await ride.save();
 
+    await Notification.deleteMany({ rideID: ride._id });
+
     for (const p of ride.passengers) {
       await RideHistory.create({ userID: p.userID, rideID: ride._id, driverName, message: "Ride completed"});
     }
@@ -294,6 +315,8 @@ exports.cancelRide = async (req, res, next) => {
     ride.status = 'cancelled';
     await ride.save();
 
+    await Notification.deleteMany({ rideID: ride._id });
+    
     await RideHistory.updateMany(
       { rideID: ride._id },
       { $set: { message: 'Ride cancelled by driver' } }

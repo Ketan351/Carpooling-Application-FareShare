@@ -9,7 +9,7 @@ const rideSchema = new mongoose.Schema({
   seats: { type: Number, required: true }, //added
   passengers: [{ userID: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, otp: { type: String, select: false } }],
   driverValidationOTPs: [{ userID: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, otp: { type: String, select: false } }], //CHANGED IT HERE 
-  status: { type: String, enum: ['pending','ongoing','completed','cancelled'], default: 'pending' }
+  status: { type: String, enum: ['pending','ongoing','completed','cancelled'], default: 'pending' },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Ride', rideSchema);

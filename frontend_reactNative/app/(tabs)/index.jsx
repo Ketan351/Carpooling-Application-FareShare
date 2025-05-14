@@ -9,23 +9,6 @@ import React, { useState, useEffect } from 'react';
 import { Feather } from '@expo/vector-icons';
 
 export default function HomeScreen() {
-  
-  /*const groups = [
-    //Sample groups data
-    { groupID: '1', groupName: 'Team Purple', groupColor: '#8338EC' },
-    { groupID: '2', groupName: 'Cool Blue', groupColor: '#0BC2DE' },
-    { groupID: '3', groupName: 'Green Gang', groupColor: '#06D6A0' },
-    { groupID: '4', groupName: 'Red Rangers', groupColor: '#EF476F' },
-    { groupID: '5', groupName: 'Green Gang', groupColor: '#06D6A0' },
-    { groupID: '6', groupName: 'Red Rangers', groupColor: '#EF476F' },
-    { groupID: '7', groupName: 'Orange Army', groupColor: '#FB8500' },
-  ] */
-
-  // const recentRides = [ // Sample recent rides data
-  //   { id: '1', from: 'Auckland', to: 'Rangitoto', driver: 'Paul', car: 'Toyota Prius' },
-  //   { id: '2', from: 'Britomart', to: 'Britain', driver: 'Jenna', car: 'Audi R8' },
-  //   { id: '3', from: 'Albert Park', to: 'Cape North', driver: 'Dave', car: 'Honda Civic' },
-  // ];
   const router = useRouter();
 
   const [user, setUser] = useState(null);
@@ -35,22 +18,38 @@ export default function HomeScreen() {
   const [recentRides, setRecentRides] = useState([]);
   const [loadingRides, setLoadingRides] = useState(true);
 
+  const [isDriver, setIsDriver] = useState(false);
+  
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
+      setIsDriver(false);
+
       if (currentUser) {
-        const uid = currentUser.uid;
+        const uid   = currentUser.uid;
+        const token = await currentUser.getIdToken();
+
+        const userRes = await fetch('http://localhost:5000/api/users/me', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (userRes.ok) {
+          const profile = await userRes.json();
+          setIsDriver(!!profile.licenseValidated);
+        }
+
         fetchGroupsForUser(uid);
         fetchRecentRidesForUser(uid);
       }
     });
+
     return () => unsubscribe();
   }, []);
 
+
   const users = auth.currentUser;
   if (user) {
-    const uid = user.uid; // ✅ This is the Firebase UID
-    console.log("✅ UID:", uid);
+    const uid = user.uid;
+    console.log("UID:", uid);
   }
 
     const fetchGroupsForUser = async (firebaseUid) => {
@@ -154,40 +153,44 @@ export default function HomeScreen() {
                 <TouchableOpacity style={styles.button} onPress={() => router.push('/ride')}>
                   <Text style={styles.buttonText}>Ride</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.button} onPress={() => router.push('/host')}>
-                  <Text style={styles.buttonText}>Host</Text>
-                </TouchableOpacity>
+                {isDriver && (
+                  <TouchableOpacity
+                    style={styles.button}
+                    onPress={() => router.push('/host')}
+                  >
+                    <Text style={styles.buttonText}>Host</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
           </ImageBackground>
         </View>
 
-
-
-<View style={styles.groupsSection}>
-  <Text style={styles.sectionTitle}>Groups:</Text>
-  {loadingGroups ? (
-    <Text style={{ color: COLORS.gray }}>Loading groups...</Text>
-  ) : groups.length === 0 ? (
-    <Text style={{ color: COLORS.gray }}>You are not in any groups yet.</Text>
-  ) : (
-    <View style={styles.grid}>
-      {groups.map((group, idx) => (
-        <View key={group.groupID} style={[styles.gridItem, { backgroundColor: group.groupColor }]}>
-          <TouchableOpacity
-            style={styles.gridButton}
-            
-            onPress={() => router.push(`groups/${group.groupID}`)} // Optional: dynamic routing later
-          >
-            <Text style={styles.groupText}>{group.groupName}</Text>
-          </TouchableOpacity>
+        <View style={styles.groupsSection}>
+          <Text style={styles.sectionTitle}>Groups:</Text>
+          {loadingGroups ? (
+            <Text style={{ color: COLORS.gray }}>Loading groups...</Text>
+          ) : groups.length === 0 ? (
+            <Text style={{ color: COLORS.gray }}>You are not in any groups yet.</Text>
+          ) : (
+            <View style={styles.grid}>
+              {groups.map(g => (
+                <View key={g._id} style={[styles.gridItem, { backgroundColor: g.groupColor }]}>
+                  {g.hasNewRide && (
+                  <Text style={styles.alertIcon}>⬤</Text>
+                  )}
+                  <TouchableOpacity
+                    style={styles.gridButton}
+                    
+                    onPress={() => router.push(`groups/${g.groupID}`)} // Optional: dynamic routing later
+                  >
+                    <Text style={styles.groupText}>{g.groupName}</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
-      ))}
-    </View>
-  )}
-</View>
-
-
 
         {/* Recent Rides */}
         <View style={styles.ridesSection}>
@@ -333,7 +336,15 @@ const styles = StyleSheet.create({
   color: '#fff',
   fontSize: 18,
   fontWeight: 'bold',
-},
+  },
+  alertIcon: {
+    position: 'absolute',
+    top: 4,
+    right: 10,
+    color: '#fff',
+    fontSize: 40,
+    zIndex: 10,
+  },
   ridesSection: {
     paddingHorizontal: 16,
     marginVertical: 40,

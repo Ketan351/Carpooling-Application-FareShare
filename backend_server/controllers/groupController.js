@@ -1,6 +1,6 @@
-// controllers/groupController.js
 const Group = require('../models/Group');
 const User = require('../models/User');
+const Notification = require('../models/Notification');
 
 exports.createGroup = async (req, res) => {
   try {
@@ -119,6 +119,34 @@ exports.removeUserFromGroup = async (req, res, next) => {
     ).populate('users');
 
     res.json(updatedGroup);
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.listGroupsWithNotifications = async (req, res, next) => {
+  try {
+    const me = await User.findOne({ firebaseUID: req.user.uid });
+    if (!me) return res.status(404).json({ message: 'User not found' });
+
+    // 1) load their groups
+    const groups = await Group.find({ users: me._id }).lean();
+
+    // 2) find any unread notifications for this user
+    const notifs = await Notification.find({
+      userID: me._id,
+      read:   false
+    }).select('groupID').lean();
+
+    const hasNew = new Set(notifs.map(n => String(n.groupID)));
+
+    // 3) attach the flag
+    const out = groups.map(g => ({
+      ...g,
+      hasNewRide: hasNew.has(String(g._id))
+    }));
+
+    res.json(out);
   } catch (err) {
     next(err);
   }
