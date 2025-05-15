@@ -28,6 +28,8 @@ export default function HostList() {
   const [driverId, setDriverId] = useState(null);
   const router = useRouter();
   const [user, setUser] = useState(null);
+  const oneHourMs = 60 * 60 * 1000;
+  const [isDateValid, setIsDateValid] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -68,6 +70,12 @@ useEffect(() => {
   return () => clearTimeout(delayDebounceFn);
 }, [to]);
 
+  useEffect(() => {
+   const now = new Date();
+   const diff = date - now;
+   setIsDateValid(diff >= oneHourMs);
+  }, [date]);
+
 const handleFromSelect = (item) => {
   setFrom(item.name);
   setFromcoordinates(item.coordinates); // [lng, lat]
@@ -81,6 +89,11 @@ const handleToSelect = (item) => {
 };
 
   const handleSubmit = async () => {
+    if (!isDateValid) {
+     Alert.alert(
+       'Invalid Time', 'Rides must be scheduled at least one hour in advance and not in the past.');
+     return;
+   }
     try {
       const user = auth.currentUser;
       if (!user) {
@@ -326,7 +339,10 @@ const handleToSelect = (item) => {
             </View>
           </ScrollView>
 
-          <TouchableOpacity style={styles.submitButton} onPress={() => setConfirmVisible(true)}>
+          <TouchableOpacity 
+          disabled={!isDateValid}
+             style={[ styles.submitButton, !isDateValid && styles.submitButtonDisabled ]}
+             onPress={() => setConfirmVisible(true)}>
             <Text style={styles.submitButtonText}>Create Ride</Text>
           </TouchableOpacity>
         </View>
@@ -480,4 +496,7 @@ absoluteSuggestions: {
         color: '#fff',
         fontSize: 20,
     },
+    submitButtonDisabled: {
+      backgroundColor: '#ccc',      
+  },
 });

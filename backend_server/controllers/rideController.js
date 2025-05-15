@@ -10,6 +10,24 @@ const Notification = require('../models/Notification');
 exports.createRide = async (req, res, next) => {
   try {
 
+    const { dateTime, seats } = req.body;
+
+    const schedule = new Date(dateTime);
+    const now = new Date();
+
+    if (isNaN(schedule)) {
+      return res.status(400).json({ message: 'Invalid date/time' });
+    }
+    if (schedule <= now) {
+      return res.status(400).json({ message: 'Cannot create a ride in the past' });
+    }
+    const oneHour = 60 * 60 * 1000;
+    if (schedule - now < oneHour) {
+      return res
+        .status(400)
+        .json({ message: 'Rides must be scheduled at least one hour in advance' });
+    }
+
     const user = await User.findOne({ firebaseUID: req.user.uid });
     if (!user) return res.status(404).json({ message: 'User not found' });
 
@@ -20,7 +38,6 @@ exports.createRide = async (req, res, next) => {
       return res.status(403).json({message: 'Cannot create the ride as missing license validation or car details'});
     }
 
-    const { seats } = req.body; 
     if (!seats || driver.seats < seats) return res.status(403).json({ message: 'Seats cannot be more than your available seats' });
     const ride = await Ride.create({ ...req.body, driverID: driver._id });
     
