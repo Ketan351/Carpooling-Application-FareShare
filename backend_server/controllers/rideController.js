@@ -205,20 +205,16 @@ exports.bookRide = async (req, res, next) => {
   }
 };
 
-// Add these methods to rideController.js
 
 // Start Ride (Driver only)
 exports.startRide = async (req, res, next) => {
   try {
-    // 1) verify driver identity, fetch ride…
     const ride = await Ride.findById(req.params.rideId)
       .populate('passengers.userID', 'firstName');
 
-    // 2) lock it to boarding so nobody else can book
-    ride.status = 'ongoing';
-    await ride.save();
+    //ride.status = 'ongoing';
+    //await ride.save();
 
-    // 3) build an array of { userID, otp }
     const passengerList = ride.passengers.map(p => ({
       userID: {
         _id: p.userID._id,
@@ -227,7 +223,6 @@ exports.startRide = async (req, res, next) => {
       otp: p.otp
     }));
 
-    // 4) send it back to the client
     return res.json({ passengers: passengerList });
   } catch (err) {
     next(err);
@@ -238,37 +233,28 @@ exports.startRide = async (req, res, next) => {
 // Validate boarding
 exports.validateBoarding = async (req, res, next) => {
   try {
-    const { otp, userID } = req.body;
-    const ride = await Ride.findById(req.params.rideId).select('+driverValidationOTPs.otp');
+    const { otp, userID, allValidated } = req.body;
+    const ride = await Ride.findById(req.params.rideId)
+                           .select('+driverValidationOTPs.otp');
 
     if (!ride) return res.status(404).json({ message: 'Ride not found' });
 
-    const match = ride.driverValidationOTPs.find(entry =>
-      entry.userID.toString() === userID && entry.otp === otp
+    // 1) Verify OTP
+    const entry = ride.driverValidationOTPs.find(e =>
+      e.userID.toString() === userID && e.otp === otp
     );
+    if (!entry) return res.status(400).json({ message: 'Invalid OTP' });
 
-    if (!match) return res.status(400).json({ message: 'Invalid OTP' });
-
-    // Invalidate the OTP
-    ride.driverValidationOTPs = ride.driverValidationOTPs.map(entry => {
-      if (entry.userID.toString() === userID) return { userID: entry.userID }; // clear OTP
-      return entry;
-    });
-
-    // Optional: Clean passenger's OTP field too
-    ride.passengers = ride.passengers.map(p => {
-      if (p.userID.toString() === userID) return { userID: p.userID }; // clear OTP
-      return p;
-    });
-
-    // If all OTPs validated, mark ride as ongoing
-    const pendingOTPs = ride.driverValidationOTPs.filter(entry => entry.otp);
-    if (pendingOTPs.length === 0) {
+    // 2) If this call is the “final” one, flip to ongoing & clear everything
+    if (allValidated) {
       ride.status = 'ongoing';
+      ride.driverValidationOTPs = [];
+      await ride.save();
+      return res.json({ message: 'All OTPs validated, ride is now ongoing' });
     }
 
-    await ride.save();
-    res.json({ message: 'OTP validated' });
+    // 3) Otherwise just acknowledge this single OTP (do NOT clear it server-side)
+    return res.json({ message: 'OTP validated' });
   } catch (err) {
     next(err);
   }

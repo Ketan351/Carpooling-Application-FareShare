@@ -25,6 +25,11 @@ export default function RideStatus() {
   const [otpInputs, setOtpInputs] = useState({});
   const [errorOtps, setErrorOtps] = useState({});
   const [validatedOtps, setValidatedOtps] = useState({});
+
+  const allPassengersVerified =
+    passengerList.length > 0 &&
+    passengerList.every(p => validatedOtps[p.userID._id]);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (current) => setUser(current));
     return unsubscribe;
@@ -88,97 +93,71 @@ export default function RideStatus() {
 
 
   const handleStartRide = async () => {
-  try {
-    const token = await user.getIdToken();
-
-    // 1) Kick off the server call to “prepare” the ride start (returns just IDs/names)
-    const prepRes = await fetch(`http://localhost:5000/api/rides/${rideID}/start`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    if (!prepRes.ok) throw new Error('Cannot prepare start');
-    const prepData = await prepRes.json(); 
-    // prepData.passengers = [ { userID: { _id, firstName, lastName } }, … ]
-
-    // 2) Fetch full ride info (so we get the OTPs)
-    const rideRes = await fetch(`http://localhost:5000/api/rides/${rideID}`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    if (!rideRes.ok) throw new Error('Cannot load ride details');
-    const rideData = await rideRes.json();
-
-    // 3) Pull out exactly the passengers + their OTPs, then reset our OTP state
-    const withOtps = rideData.passengers.map(p => ({
-      userID: p.userID,
-      otp: p.otp
-    }));
-    setPassengerList(withOtps);
-    setOtpInputs({});
-    setErrorOtps({});
-    setValidatedOtps({});
-
-    // 4) Now show the OTP‐entry modal
-    setOtpModalVisible(true);
-
-  } catch (err) {
-    console.error(err);
-    Alert.alert('Error', err.message || 'Failed to start ride');
-  }
-};
-
-
-
-    const validateOneOtp = async (userId) => {
-      const entered = otpInputs[userId];
-      try {
-        const token = await user.getIdToken();
-        const res = await fetch(`http://localhost:5000/api/rides/${rideID}/validate`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userID: userId, otp: entered })
-        });
-        const data = await res.json();
-        if (res.ok) {
-          setValidatedOtps(prev => ({ ...prev, [userId]: true }));
-          setErrorOtps(prev => ({ ...prev, [userId]: false }));
-          // if all validated, finalize start
-          if (Object.keys({ ...validatedOtps, [userId]: true }).length === passengerList.length) {
-            finalizeStartRide();
-          }
-        } else {
-          setErrorOtps(prev => ({ ...prev, [userId]: true }));
-          Alert.alert('Invalid OTP', data.message || 'The OTP entered is incorrect.');
-        }
-      } catch (err) {
-        Alert.alert('Error', 'Failed to validate OTP.');
-      }
-    };
-  
-  const finalizeStartRide = async () => {
     try {
       const token = await user.getIdToken();
-      const res = await fetch(`http://localhost:5000/api/rides/${rideID}/start`, {
+      // prepare ride (get OTPs)
+      const prepRes = await fetch(`http://localhost:5000/api/rides/${rideID}/start`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` }
       });
-      if (!res.ok) throw new Error('Failed to start ride');
-      setRide(prev => ({ ...prev, status: 'ongoing' }));
-      setOtpModalVisible(false);
-      console.log(rideID);
-      router.push({
-    pathname: '/mapview',
-    params: {
-      rideId: rideID,
-      from: JSON.stringify(ride.fromCoordinates),
-      to: JSON.stringify(ride.toCoordinates),
-      driverId: ride.driverID?._id ?? '',
-      isDriver: true
-    }
-  });
+      if (!prepRes.ok) throw new Error('Cannot prepare start');
+
+      const { passengers } = await prepRes.json();
+      setPassengerList(passengers.map(p => ({ userID: p.userID, otp: p.otp })));
+      setOtpInputs({}); setErrorOtps({}); setValidatedOtps({});
+      setOtpModalVisible(true);
     } catch (err) {
-      Alert.alert('Error', 'Could not start ride. Please try again.');
+      Alert.alert('Error', err.message || 'Failed to start ride');
     }
   };
+
+
+
+  const validateOneOtp = async (userId) => {
+    const entered = otpInputs[userId];
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`http://localhost:5000/api/rides/${rideID}/validate`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userID: userId, otp: entered })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setValidatedOtps(prev => ({ ...prev, [userId]: true }));
+        setErrorOtps(prev => ({ ...prev, [userId]: false }));
+      } else {
+        setErrorOtps(prev => ({ ...prev, [userId]: true }));
+        Alert.alert('Invalid OTP', data.message || 'Incorrect OTP');
+      }
+    } catch {
+      Alert.alert('Error', 'Failed to validate OTP.');
+    }
+  };
+  
+const finalizeStartRide = async () => {
+  try {
+    const token = await user.getIdToken();
+    const res = await fetch(`http://localhost:5000/api/rides/${rideID}/validate`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        userID: passengerList[0].userID._id,
+        otp: otpInputs[ passengerList[0].userID._id ],
+        allValidated: true
+      })
+    });
+    if (!res.ok) throw new Error('Failed to finalize ride start');
+    setRide(r => ({ ...r, status: 'ongoing' }));
+    setOtpModalVisible(false);
+    router.push({ pathname: '/mapview', params: { rideId: rideID, from: JSON.stringify(ride.fromCoordinates), to: JSON.stringify(ride.toCoordinates), driverId: ride.driverID?._id, isDriver: true } });
+  } catch (err) {
+    Alert.alert('Error', err.message);
+  }
+};
 
   const handleCancelRide = async () => {
     try {
@@ -342,22 +321,17 @@ export default function RideStatus() {
 
     {/* Driver buttons when ride is pending */}
     {isDriver && ride.status === 'pending' && (
-      <View style={styles.driverButtonsContainer}>
-        {ride.passengers && ride.passengers.length > 0 && (
-        <TouchableOpacity 
-          style={[styles.driverActionButton, { backgroundColor: '#06D6A0' }]} // Green background for Start
-          onPress={handleStartRide}
-        >
-          <Text style={styles.driverActionButtonText}>Start Ride</Text>
-        </TouchableOpacity> )}
-        <TouchableOpacity 
-          style={[styles.driverActionButton, { backgroundColor: '#EF476F' }]} // Red background for Cancel
-          onPress={handleCancelRide}
-        >
-          <Text style={styles.driverActionButtonText}>Cancel Ride</Text>
-        </TouchableOpacity>
-      </View>
-    )}
+          <View style={styles.driverButtonsContainer}>
+            {ride.passengers.length > 0 && (
+              <TouchableOpacity style={[styles.driverActionButton, { backgroundColor: '#06D6A0' }]} onPress={handleStartRide}>
+                <Text style={styles.driverActionButtonText}>Start Ride</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={[styles.driverActionButton, { backgroundColor: '#EF476F' }]} onPress={handleCancelRide}>
+              <Text style={styles.driverActionButtonText}>Cancel Ride</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
     {/* Driver buttons when ride is ongoing */}
 {isDriver && ride.status === 'ongoing' && (
@@ -429,53 +403,58 @@ export default function RideStatus() {
           <Modal visible={otpModalVisible} transparent animationType="slide">
             <View style={styles.modalOverlay}>
               <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>Validate Passengers</Text>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>Validate Passengers</Text>
+                  <TouchableOpacity onPress={() => setOtpModalVisible(false)}>
+                    <Feather name="x" size={24} color="#333" />
+                  </TouchableOpacity>
+                </View>
                 <FlatList
                   data={passengerList}
-                  keyExtractor={item => item.userID._id || item.userID.toString()}
+                  keyExtractor={p => p.userID._id}
                   renderItem={({ item }) => {
-                    const id = item.userID._id || item.userID;
-                    const hasError = errorOtps[id];
+                    const id = item.userID._id;
+                    const hasErr = errorOtps[id];
                     const isValid = validatedOtps[id];
                     return (
-                 <View style={styles.otpValidationContainer}>
-                   <Text style={styles.otpName}>
-                     {item.userID.firstName} {item.userID.lastName}
-                   </Text>
-                      <TextInput
+                      <View style={styles.otpValidationContainer}>
+                        <Text style={styles.otpName}>{item.userID.firstName} {item.userID.lastName}</Text>
+                        <TextInput
                           placeholder="Enter OTP"
                           value={otpInputs[id] || ''}
-                          onChangeText={text => {
-                            setOtpInputs(prev => ({ ...prev, [id]: text }));
+                          onChangeText={txt => {
+                            setOtpInputs(prev => ({ ...prev, [id]: txt }));
                             setErrorOtps(prev => ({ ...prev, [id]: false }));
                           }}
                           keyboardType="numeric"
                           editable={!isValid}
-                          style={[
-                            styles.otpInput,
-                            hasError && { borderColor: 'red', borderWidth: 2 }
-                          ]}
-                        />
+                          style={[styles.otpInput, hasErr && { borderColor: 'red', borderWidth: 2 }]} />
                         <TouchableOpacity
                           onPress={() => validateOneOtp(id)}
                           disabled={isValid}
                           style={[
                             styles.validateButton,
-                            isValid
-                            ? styles.validateButtonVerified
-                            : styles.validateButtonDefault
-                          ]}
-                        >
+                            isValid ? styles.validateButtonVerified : styles.validateButtonDefault
+                          ]}>
                           <Text style={styles.validateButtonText}>{isValid ? 'Verified' : 'Validate'}</Text>
                         </TouchableOpacity>
                       </View>
                     );
-                  }}
-                />
+                  }} />
+
+                <TouchableOpacity
+                  disabled={!allPassengersVerified}
+                  onPress={finalizeStartRide}
+                  style={[
+                    styles.startRideButton,
+                    allPassengersVerified ? styles.startRideEnabled : styles.startRideDisabled
+                  ]}>
+                  <Text style={styles.startRideText}>Start Ride</Text>
+                </TouchableOpacity>
               </View>
             </View>
           </Modal>
-    )}
+        )}
 
 
     {/* Give up confirmation modal */}
@@ -592,6 +571,16 @@ const styles = StyleSheet.create({
   modalMessage: {
     fontSize: 16, textAlign: 'center', marginBottom: 12
   },
+  modalHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12
+  },
+  
+  startRideButton: { marginTop: 16, paddingVertical: 14, borderRadius: 6, alignItems: 'center' },
+  startRideEnabled: { backgroundColor: '#06D6A0' },
+  startRideDisabled: { backgroundColor: '#ccc' },
+  startRideText: { color: '#fff', fontSize: 16, fontWeight: '600' 
+  },
+
   confirmButton: {
     padding: 10, borderRadius: 5, alignItems: 'center', backgroundColor: '#EF476F'
   },
