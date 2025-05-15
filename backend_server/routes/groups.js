@@ -1,3 +1,5 @@
+//groups.js routes
+
 const router = require('express').Router();
 const auth = require('../middlewares/authMiddleware');
 const gc = require('../controllers/groupController');

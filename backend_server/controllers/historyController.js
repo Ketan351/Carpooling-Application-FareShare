@@ -1,7 +1,9 @@
-// controllers/historyController.js
+//historyController.js
+
 const RideHistory = require('../models/RideHistory');
 const User = require('../models/User');
 
+//Retrieving all the ride histories for the logged in user
 exports.getHistory = async (req, res, next) => {
   try {
     const user = await User.findOne({ firebaseUID: req.user.uid });

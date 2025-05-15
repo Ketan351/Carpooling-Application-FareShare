@@ -1,3 +1,4 @@
+//Import components required
 import { StyleSheet, SafeAreaView, TouchableOpacity, View, Text, Image, FlatList, Modal, TextInput } from 'react-native';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'expo-router';
@@ -5,32 +6,18 @@ import { Feather } from '@expo/vector-icons';
 import { SHARED, COLORS } from '../../styles/global.jsx';
 import { auth } from '../../firebaseConfig.js';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-
 import { useLocalSearchParams } from 'expo-router';
 
-
-/*
-// Simulated MongoDB data
-const groupData = {
-  groupID: '123',
-  groupName: 'FareShare Group',
-  groupColor: '#06D6A0',
-  users: [
-    { _id: '1', firstName: 'John', lastName: 'Doe' },
-    { _id: '2', firstName: 'Jane', lastName: 'Smith' },
-    { _id: '3', firstName: 'Bob', lastName: 'Johnson' },
-  ],
-};
-*/
-
+//Dynamic Group page for each group based on the logged in user's groups
+//Adding user, leaving from a group, editing the group details i.e. name or color
 export default function GroupPage() {
   const router = useRouter();
   const [user, setUser] = useState(null);
   const [groupData, setGroupData] = useState(null);
-
   const { groupID } = useLocalSearchParams();
   console.log("Group ID:", groupID);
 
+  //Any changes in Firebase authentication 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
@@ -49,11 +36,10 @@ export default function GroupPage() {
   const [error, setError] = useState(null);
 
 
-  const [newMemberPhone, setNewMemberPhone] = useState(''); //delete
-
   const colorOptions = ['#8338EC', '#0BC2DE', '#06D6A0', '#FB8500', '#EF476F'];
 
-useEffect(() => {
+  //Fetching group details when the groupID is available
+  useEffect(() => {
 
   if (!groupID) {
     console.log("groupID is not defined");
@@ -96,7 +82,7 @@ useEffect(() => {
     </View>
   );
 
-
+  //Saving the changes made by the user for the whole group
   const handleSaveChanges = async () => {
   try {
     const token = await auth.currentUser.getIdToken();
@@ -125,51 +111,52 @@ useEffect(() => {
   }
 };
 
+  //Adding a new member into the group by email
+  const handleAddMember = async () => {
+    try {
+      const res = await fetch(`http://localhost:5000/api/groups/${groupID}/addUser`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization' : `Bearer ${await auth.currentUser.getIdToken()}`
+        },
+        body: JSON.stringify({
+          email: newMemberEmail,
+        }),
+      });
+      if (!res.ok) throw new Error();
+      const updatedGroup = await res.json();
+      setUsers(updatedGroup.users);
+      setAddModalVisible(false);
+      setNewMemberEmail('');
+    } catch (error) {
+      alert('Could not add that member.');
+    }
+  };
 
-const handleAddMember = async () => {
-  try {
-    const res = await fetch(`http://localhost:5000/api/groups/${groupID}/addUser`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization' : `Bearer ${await auth.currentUser.getIdToken()}`
-      },
-      body: JSON.stringify({
-        email: newMemberEmail,
-      }),
-    });
-    if (!res.ok) throw new Error();
-    const updatedGroup = await res.json();
-    setUsers(updatedGroup.users);
-    setAddModalVisible(false);
-    setNewMemberEmail('');
-  } catch (error) {
-    alert('Could not add that member.');
-  }
-};
+  //Allowing the current user to leave from the group
+  const confirmLeaveGroup = async () => {
+    try {
+      const userId = auth.currentUser.uid;
+      const res = await fetch(`http://localhost:5000/api/groups/${groupID}/removeUser`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${await auth.currentUser.getIdToken()}`
+        },
+        body: JSON.stringify({
+          groupId: groupData?._id,
+          userId, 
+        }),
+      });
 
-const confirmLeaveGroup = async () => {
-  try {
-    const userId = auth.currentUser.uid;
-    const res = await fetch(`http://localhost:5000/api/groups/${groupID}/removeUser`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${await auth.currentUser.getIdToken()}`
-      },
-      body: JSON.stringify({
-        groupId: groupData?._id,
-        userId, 
-      }),
-    });
-
-    if (!res.ok) throw new Error();
-    setLeaveModalVisible(false);
-    router.push('/');
-  } catch {
-    alert("Couldn't leave group");
-  }
-};
+      if (!res.ok) throw new Error();
+      setLeaveModalVisible(false);
+      router.push('/');
+    } catch {
+      alert("Couldn't leave group");
+    }
+  };
 
 
   return (

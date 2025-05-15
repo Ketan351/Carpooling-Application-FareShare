@@ -1,5 +1,8 @@
+//authMiddleware.js
+
 const admin = require('../config/firebase-admin');
 
+//Getting the authentication headers from the requests that are coming in
 module.exports = async (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader) return res.status(401).json({ message: 'Missing Authorization header' });

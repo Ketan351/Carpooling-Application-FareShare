@@ -1,12 +1,13 @@
-// controllers/rideController.js
+//rideController.js
+
 const Ride = require('../models/Ride');
 const RideHistory = require('../models/RideHistory');
 const Driver = require('../models/Driver');
 const User = require('../models/User');
-const Group        = require('../models/Group');
+const Group = require('../models/Group');
 const Notification = require('../models/Notification');
 
-// Create a new ride (driver only)
+//Creating a ride (only a driver can create the ride i.e. only if the driver has entered their details)
 exports.createRide = async (req, res, next) => {
   try {
 
@@ -15,6 +16,7 @@ exports.createRide = async (req, res, next) => {
     const schedule = new Date(dateTime);
     const now = new Date();
 
+    //The ride can only be booked if the ride time is 1 hour after the current time
     if (isNaN(schedule)) {
       return res.status(400).json({ message: 'Invalid date/time' });
     }
@@ -67,29 +69,15 @@ exports.createRide = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-// Search available rides
-/*
+//Searching all the rides that the user has been a driver or a passenger in
 exports.searchRides = async (req, res, next) => {
   try {
-    const rides = await Ride.find({}).populate('driverID', 'carName', );
-    res.json(rides);
-  } catch (err) {
-    next(err);
-  }
-};
-*/
-
-exports.searchRides = async (req, res, next) => {
-  try {
-    // 1) Find our User doc
     const user = await User.findOne({ firebaseUID: req.user.uid });
     if (!user) return res.status(404).json({ message: 'User not found' });
 
-    // 2) If they have a Driver record, pull its ObjectId
     const driver = await Driver.findOne({ userID: user._id });
     const driverObjectId = driver?._id;
 
-    // 3) Query for rides where they are driver OR in passengers
     const rides = await Ride.find({
       $or: [
         ...(driverObjectId ? [{ driverID: driverObjectId }] : []),
@@ -110,17 +98,15 @@ exports.searchRides = async (req, res, next) => {
   }
 };
 
+//Searching all the rides that the user is not in
 exports.searchUnrelatedRides = async (req, res, next) => {
   try {
-    // 1) Find our User doc
     const user = await User.findOne({ firebaseUID: req.user.uid });
     if (!user) return res.status(404).json({ message: 'User not found' });
 
-    // 2) If they have a Driver record, pull its ObjectId
     const driver = await Driver.findOne({ userID: user._id });
     const driverObjectId = driver?._id;
 
-    // 3) Build an exclusion filter: no rides where they're driver or listed as a passenger
     const excludeFilters = [
       { 'passengers.userID': user._id }
     ];
@@ -128,11 +114,10 @@ exports.searchUnrelatedRides = async (req, res, next) => {
       excludeFilters.push({ driverID: driverObjectId });
     }
 
-    // 4) Query with $nor to exclude any matching those filters
     const rides = await Ride.find({
       $nor: excludeFilters
     })
-    .sort({ dateTime: -1 })   // ascending by ride date/time
+    .sort({ dateTime: -1 })   //Sorting based on date and time
     
     .populate({
       path: 'driverID',
@@ -147,6 +132,7 @@ exports.searchUnrelatedRides = async (req, res, next) => {
   }
 };
 
+//Retrieving single rides using the ride ID with all the details including driver and passenger details
 exports.getRideById = async (req, res, next) => {
   try {
     const ride = await Ride.findById(req.params.rideId)
@@ -163,6 +149,7 @@ exports.getRideById = async (req, res, next) => {
   }
 };
 
+//Booking a seat on a ride only if the ride is pending (driver cannot book their own ride)
 exports.bookRide = async (req, res, next) => {
   try {
     const user = await User.findOne({ firebaseUID: req.user.uid });
@@ -185,6 +172,7 @@ exports.bookRide = async (req, res, next) => {
     const driverUser = await User.findById(driver.userID);
     const driverName = `${driverUser.firstName} ${driverUser.lastName}`;
     
+    //Creating OTPS for the passengers so that the driver can validate it later
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     await RideHistory.create({
       userID:   user._id,
@@ -206,14 +194,11 @@ exports.bookRide = async (req, res, next) => {
 };
 
 
-// Start Ride (Driver only)
+//Starting a ride when sends all the OTPS of the passengers for the driver to validate
 exports.startRide = async (req, res, next) => {
   try {
     const ride = await Ride.findById(req.params.rideId)
       .populate('passengers.userID', 'firstName');
-
-    //ride.status = 'ongoing';
-    //await ride.save();
 
     const passengerList = ride.passengers.map(p => ({
       userID: {
@@ -230,22 +215,20 @@ exports.startRide = async (req, res, next) => {
 };
 
 
-// Validate boarding
+//Validating all the OTPs of the passengers
 exports.validateBoarding = async (req, res, next) => {
   try {
     const { otp, userID, allValidated } = req.body;
-    const ride = await Ride.findById(req.params.rideId)
-                           .select('+driverValidationOTPs.otp');
+    const ride = await Ride.findById(req.params.rideId).select('+driverValidationOTPs.otp');
 
     if (!ride) return res.status(404).json({ message: 'Ride not found' });
 
-    // 1) Verify OTP
     const entry = ride.driverValidationOTPs.find(e =>
       e.userID.toString() === userID && e.otp === otp
     );
     if (!entry) return res.status(400).json({ message: 'Invalid OTP' });
 
-    // 2) If this call is the “final” one, flip to ongoing & clear everything
+    //Checking if all the OTPs have been validated or not and then clearing the OTPs and updating the ride status
     if (allValidated) {
       ride.status = 'ongoing';
       ride.driverValidationOTPs = [];
@@ -253,7 +236,6 @@ exports.validateBoarding = async (req, res, next) => {
       return res.json({ message: 'All OTPs validated, ride is now ongoing' });
     }
 
-    // 3) Otherwise just acknowledge this single OTP (do NOT clear it server-side)
     return res.json({ message: 'OTP validated' });
   } catch (err) {
     next(err);
@@ -261,8 +243,7 @@ exports.validateBoarding = async (req, res, next) => {
 };
 
 
-
-// Complete ride
+//Marking a ride as completed and updating the ride histories for both driver and passengers
 exports.completeRide = async (req, res, next) => {
   try {
 
@@ -285,7 +266,7 @@ exports.completeRide = async (req, res, next) => {
     ride.status = 'completed';
     await ride.save();
 
-    await Notification.deleteMany({ rideID: ride._id });
+    await Notification.deleteMany({ rideID: ride._id }); //Deleting group notifications if the ride has been marked as completed
 
     for (const p of ride.passengers) {
       await RideHistory.create({ userID: p.userID, rideID: ride._id, driverName, message: "Ride completed"});
@@ -298,7 +279,7 @@ exports.completeRide = async (req, res, next) => {
 };
 
 
-// Cancel ride
+//Cancelling a ride by the driver, this will update all the drivers and passengers ride histories
 exports.cancelRide = async (req, res, next) => {
   try {
 
@@ -328,7 +309,7 @@ exports.cancelRide = async (req, res, next) => {
 };
 
 
-// Unbook ride
+//Cancelling a ride by the driver, this will remove the passenger and add back the seat
 exports.unbookRide = async (req, res, next) => {
   try {
 
@@ -361,7 +342,7 @@ exports.unbookRide = async (req, res, next) => {
 };
 
 
-// Get OTP for current user (passenger only)
+//Getting OTPs for the logged in users on each of the pending rides
 exports.getMyOtp = async (req, res, next) => {
   try {
     const ride = await Ride.findById(req.params.rideId);

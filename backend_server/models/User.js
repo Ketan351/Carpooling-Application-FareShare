@@ -1,5 +1,8 @@
+//User.js model
+
 const mongoose = require('mongoose');
 
+//User Schema 
 const userSchema = new mongoose.Schema({
   firebaseUID: { type: String, required: true, unique: true },
   firstName: { type: String, default: '' },

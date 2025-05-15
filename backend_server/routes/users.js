@@ -1,3 +1,5 @@
+//users.js routes
+
 const router = require('express').Router();
 const auth = require('../middlewares/authMiddleware');
 const { syncUser, isDriver } = require('../controllers/userController');
@@ -7,9 +9,10 @@ const Driver = require('../models/Driver');
 router.post('/', auth, syncUser);
 
 router.get('/isdriver', auth, isDriver);
+
+//Getting the logged in user's profile details and connect to the driver details (if the user is a driver)
 router.get('/me', auth, async (req, res) => {
   try {
-    console.log("Decoded Firebase UID:", req.user?.uid);
     const user = await User.findOne({ firebaseUID: req.user?.uid });
 
     if (!user) {
@@ -39,7 +42,7 @@ router.get('/me', auth, async (req, res) => {
   }
 });
 
-
+//Updating the emergency contact details for SOS button 
 router.put('/me/emergencycontact', auth, async (req, res) => {
   try {
     const { emergencyContact } = req.body;

@@ -1,5 +1,8 @@
+//Ride.js model
+
 const mongoose = require('mongoose');
 
+//Ride Schema 
 const rideSchema = new mongoose.Schema({
   from: { type: String, required: true },
   to: { type: String, required: true },

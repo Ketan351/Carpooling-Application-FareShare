@@ -1,3 +1,4 @@
+//Import Components
 import { View, Image, Text, ImageBackground, ScrollView, FlatList, TouchableOpacity, StyleSheet, Pressable} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -9,6 +10,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 
+//Dashboard for the logged in user displaying their groups and upcoming rides, along with ride and host button
+//Host button is only enabled if ther user is a driver
 export default function HomeScreen() {
   const router = useRouter();
 
@@ -237,7 +240,6 @@ export default function HomeScreen() {
               renderItem={({ item }) => {
                 let borderColor = (item.driverID?.userID._id === profileId)
                ? '#06D6A0'
-               // 2) otherwise status‐based amber / purple
                : (item.status === 'pending'
                    ? '#FFD166'
                    : item.status === 'ongoing'

@@ -1,3 +1,4 @@
+//Import Components
 import { StyleSheet, SafeAreaView, TouchableOpacity, View, Text, Image, FlatList, Modal, ActivityIndicator, Alert, TextInput } from 'react-native';
 import { useState, useEffect } from 'react';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -7,6 +8,8 @@ import { auth } from '../../firebaseConfig.js';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { Feather } from '@expo/vector-icons';
 
+//Dynamic ride IDs 
+//Getting ride details, start ride details, validating OTPs for each passenger, and cancelling ride by both user (cancels their own ride) and driver (cancels the entire ride)
 export default function RideStatus() {
   const router = useRouter();
   const { rideID } = useLocalSearchParams();
@@ -36,8 +39,8 @@ export default function RideStatus() {
   }, []);
 
   useEffect(() => {
-  console.log('User OTP changed:', userOtp);  // Logs when userOtp changes
-}, [userOtp]);  // Dependency array will cause this effect to run when userOtp changes
+  console.log('User OTP changed:', userOtp);  
+}, [userOtp]);  
 
  useEffect(() => {
   if (!user || !rideID) {
@@ -76,7 +79,7 @@ export default function RideStatus() {
         .then((data) => {
           if (data && data.otp) {
             console.log('OTP received:', data.otp);
-            setUserOtp(data.otp);  // Set OTP to the state
+            setUserOtp(data.otp);  
           } else {
             console.log('OTP is not found in the response');
           }
@@ -95,7 +98,6 @@ export default function RideStatus() {
   const handleStartRide = async () => {
     try {
       const token = await user.getIdToken();
-      // prepare ride (get OTPs)
       const prepRes = await fetch(`http://localhost:5000/api/rides/${rideID}/start`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` }
@@ -365,39 +367,39 @@ const finalizeStartRide = async () => {
 )}
 
     {/* Rider/User buttons */}
-        {/* Give up Seat button only when the ride is pending for User */}
-{!isDriver && ride.status === 'pending' && (
-  <View style={styles.driverButtonsContainer}>
-    <TouchableOpacity
-      style={[styles.driverActionButton, { backgroundColor: '#EF476F' }]}
-      onPress={() => setGiveUpModalVisible(true)}
-    >
-      <Text style={styles.driverActionButtonText}>Give Up Seat</Text>
-    </TouchableOpacity>
-  </View>
-)}
+    {/* Give up Seat button only when the ride is pending for User */}
+      {!isDriver && ride.status === 'pending' && (
+        <View style={styles.driverButtonsContainer}>
+          <TouchableOpacity
+            style={[styles.driverActionButton, { backgroundColor: '#EF476F' }]}
+            onPress={() => setGiveUpModalVisible(true)}
+          >
+            <Text style={styles.driverActionButtonText}>Give Up Seat</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
-{/* Check Map button only when the ride is ongoing for User */}
-{!isDriver && ride.status === 'ongoing' && (
-  <View style={styles.driverButtonsContainer}>
-    <TouchableOpacity
-      style={[styles.driverActionButton, { backgroundColor: '#06D6A0' }]}
-      onPress={() => {
-        router.push({
-          pathname: '/mapview',
-          params: {
-            rideId: rideID,
-            from: JSON.stringify(ride.fromCoordinates),
-            to: JSON.stringify(ride.toCoordinates),
-            isDriver: false
-          }
-        });
-      }}
-    >
-      <Text style={styles.driverActionButtonText}>Check Map</Text>
-    </TouchableOpacity>
-  </View>
-)}
+      {/* Check Map button only when the ride is ongoing for User */}
+      {!isDriver && ride.status === 'ongoing' && (
+        <View style={styles.driverButtonsContainer}>
+          <TouchableOpacity
+            style={[styles.driverActionButton, { backgroundColor: '#06D6A0' }]}
+            onPress={() => {
+              router.push({
+                pathname: '/mapview',
+                params: {
+                  rideId: rideID,
+                  from: JSON.stringify(ride.fromCoordinates),
+                  to: JSON.stringify(ride.toCoordinates),
+                  isDriver: false
+                }
+              });
+            }}
+          >
+            <Text style={styles.driverActionButtonText}>Check Map</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
 
     {/* Completed ride back / Cancelled ride button */}
@@ -477,11 +479,11 @@ const finalizeStartRide = async () => {
             <Text style={styles.confirmText}>Confirm</Text>
           </TouchableOpacity>
         </View>
-      </View>
-    </Modal>
-  </LinearGradient>
-</SafeAreaView>
-  );}
+        </View>
+      </Modal>
+    </LinearGradient>
+  </SafeAreaView>
+    );}
 
 const styles = StyleSheet.create({
   headerRight: {
@@ -596,24 +598,24 @@ const styles = StyleSheet.create({
   confirmText: {
     color: '#fff', fontWeight: 'bold', fontSize: 16
   },
-driverButtonsContainer: {
+  driverButtonsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    margin: 16, // Optional: You can adjust the margins if necessary
+    margin: 16, 
   },
   driverActionButton: {
     flex: 1,
     paddingVertical: 14,
     borderRadius: 10,
     alignItems: 'center',
-    marginHorizontal: 8, // Adds space between buttons
+    marginHorizontal: 8, 
   },
   driverActionButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
   },
-otpContainer: {
+  otpContainer: {
     padding: 12,
     marginBottom: 16,
     backgroundColor: '#f0f0f0',

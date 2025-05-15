@@ -1,8 +1,10 @@
+//userController.js
+
 const User = require('../models/User');
 const Driver = require('../models/Driver');
 const Ride = require('../models/Ride');
 
-
+//Syncing users for the profile data 
 exports.syncUser = async (req, res, next) => {
   try {
     const {
@@ -42,6 +44,7 @@ exports.syncUser = async (req, res, next) => {
   }
 };
 
+//Checking if the logged in user is a driver for a ride based on ride ID
 exports.isDriver = async (req, res, next) => {
   try {
     const { rideID } = req.query;

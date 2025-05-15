@@ -1,5 +1,8 @@
+//Driver.js model 
+
 const mongoose = require('mongoose');
 
+//Driver Schema 
 const driverSchema = new mongoose.Schema({
   userID: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
   licenseNo: { type: String, required: true },

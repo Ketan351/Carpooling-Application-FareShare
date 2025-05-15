@@ -1,3 +1,5 @@
+//rides.js routes
+
 const router = require('express').Router();
 const auth = require('../middlewares/authMiddleware');
 const rc = require('../controllers/rideController');

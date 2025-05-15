@@ -1,4 +1,3 @@
-// app/(no_tabs)/login.jsx
 //Should be the first screen the user sees when they open the app
 import React, { useState } from 'react';
 import {
@@ -15,6 +14,7 @@ import { auth } from '../firebaseConfig';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useRouter } from 'expo-router';
 
+//Login for the user to sign in to their account
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,13 +22,10 @@ export default function LoginScreen() {
 
   const showPopup = (msg) => {
     if (Platform.OS === 'android') {
-      // Native Android toast
       ToastAndroid.show(msg, ToastAndroid.SHORT);
     } else if (Platform.OS === 'web') {
-      // Browser alert for web
       window.alert(msg);
     } else {
-      // iOS Alert
       Alert.alert(msg);
     }
   };

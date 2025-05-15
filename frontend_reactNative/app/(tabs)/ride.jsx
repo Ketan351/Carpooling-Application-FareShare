@@ -1,3 +1,4 @@
+//Import components
 import { View, Image, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, Platform, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState, useEffect } from 'react';
@@ -9,6 +10,7 @@ import { auth } from '../firebaseConfig';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { Feather } from '@expo/vector-icons';
 
+//Displays the list of available rides that is pending and allows to filter based on destination and datetime
 export default function RideList() {
     const [from, setFrom] = useState('');
     const [to, setTo] = useState('');
@@ -85,13 +87,10 @@ export default function RideList() {
         const newFiltered = allRides.filter(ride => {
             const rideDateTime = new Date(ride.dateTime);
 
-            // only pending & future
             if (ride.status !== 'pending' || rideDateTime <= now) return false;
 
-            // still within your 3-day window
             if (rideDateTime < selectedDate || rideDateTime > threeDaysLater) return false;
 
-            // your existing from/to/seats matches
             const fromMatch = !from || ride.from?.toLowerCase().includes(from.toLowerCase());
             const toMatch   = !to   || ride.to?.toLowerCase().includes(to.toLowerCase());
             const seatMatch = seats ? ride.seats >= parseInt(seats) : true;

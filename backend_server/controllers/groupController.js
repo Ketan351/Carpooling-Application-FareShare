@@ -1,7 +1,10 @@
+//groupController.js
+
 const Group = require('../models/Group');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
 
+//Creating a new group and adding the creator as the first member of the group
 exports.createGroup = async (req, res) => {
   try {
     const { groupName, groupColor, userUid } = req.body;  
@@ -22,6 +25,7 @@ exports.createGroup = async (req, res) => {
   }
 };
 
+//Retrieving all the groups that the logged in user belongs to
 exports.getGroups = async (req, res, next) => {
   try {
     const { userId } = req.query;
@@ -31,6 +35,7 @@ exports.getGroups = async (req, res, next) => {
     const groups = await Group.find({ users: user._id }).populate('users');
     if (groups.length === 0) return res.status(404).json({ message: 'No groups found for this user' });
     
+    //Only important group fields are mapped
     const formattedGroups = groups.map(group => ({
       groupID: group._id,
       groupName: group.groupName,
@@ -43,6 +48,7 @@ exports.getGroups = async (req, res, next) => {
   }
 };
 
+//Retrieving single group based on the GroupID in MongoDB
 exports.getGroupById = async (req, res, next) => {
   try {
 
@@ -56,7 +62,7 @@ exports.getGroupById = async (req, res, next) => {
   }
 };
 
-
+//Updating the group details based on the user's inputs
 exports.updateGroup = async (req, res, next) => {
   try {
     const { groupID } = req.params;
@@ -76,7 +82,7 @@ exports.updateGroup = async (req, res, next) => {
   }
 };
 
-
+//Adding members to a group based on their email addresses
 exports.addUserToGroup = async (req, res, next) => {
   try {
     const { groupID } = req.params;
@@ -88,6 +94,7 @@ exports.addUserToGroup = async (req, res, next) => {
     const user = await User.findOne({ email });
     if (!user) return res.status(404).json({ message: 'User not found' });
 
+    //Adding only if the user is not present in the group already
     const updatedGroup = await Group.findByIdAndUpdate(
       groupID,
       { $addToSet: { users: user._id } },
@@ -100,6 +107,7 @@ exports.addUserToGroup = async (req, res, next) => {
   }
 };
 
+//Users can exit the group at any time  
 exports.removeUserFromGroup = async (req, res, next) => {
   try {
     const { groupID } = req.params;
@@ -123,15 +131,14 @@ exports.removeUserFromGroup = async (req, res, next) => {
   }
 };
 
+//Displaying the logged in user's groups with a flag to show if the members in the group have created/hosted any ride
 exports.listGroupsWithNotifications = async (req, res, next) => {
   try {
     const me = await User.findOne({ firebaseUID: req.user.uid });
     if (!me) return res.status(404).json({ message: 'User not found' });
 
-    // 1) load their groups
     const groups = await Group.find({ users: me._id }).lean();
 
-    // 2) find any unread notifications for this user
     const notifs = await Notification.find({
       userID: me._id,
       read:   false
@@ -139,7 +146,6 @@ exports.listGroupsWithNotifications = async (req, res, next) => {
 
     const hasNew = new Set(notifs.map(n => String(n.groupID)));
 
-    // 3) attach the flag
     const out = groups.map(g => ({
       ...g,
       hasNewRide: hasNew.has(String(g._id))

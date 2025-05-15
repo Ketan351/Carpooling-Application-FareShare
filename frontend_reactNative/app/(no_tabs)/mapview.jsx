@@ -2,9 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { auth } from '../firebaseConfig';
+import Constants from 'expo-constants';
 
-mapboxgl.accessToken = 'pk.eyJ1Ijoia2V0YW4zNTEiLCJhIjoiY21hbHVva2pnMGN6ajJrcHJ4ejdleGUwZCJ9.V1OW8gbg8Pdo1nhJD-a3Fw';
+const MAPBOX_API_KEY = Constants.expoConfig.extra.MAPBOX_API_KEY;
+mapboxgl.accessToken = MAPBOX_API_KEY;
 
+//Displays the map screen for the specific rideID for both the driver and the passenger
+//Has an SOS and Home button for the passenger to send an emergency button or navigate back to the main dashboard
+//Has a Complete button for the driver to mark the ride as completed
 export default function MapViewScreen() {
   const { rideId, from, to,isDriver,driverId } = useLocalSearchParams();
   const fromCoord = JSON.parse(from);
@@ -27,7 +32,6 @@ export default function MapViewScreen() {
     );
   }, []);
 
-    // for passengers: poll ride status and show rating once it's completed
   useEffect(() => {
     if (isDriver === 'true') return;
     let interval = setInterval(async () => {

@@ -1,3 +1,4 @@
+//Import Components
 import { StyleSheet, SafeAreaView, TouchableOpacity, View, Text, Image, Alert, ScrollView, Modal, TextInput, Switch } from 'react-native';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'expo-router';
@@ -8,6 +9,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { auth } from '../firebaseConfig';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 
+//Displays the user profile along with details about the user, driver information
+//Also allows the user to create groups, enter emergency contact details and see their past ride history
 export default function Profile() {
   const router = useRouter();
   const [editModalVisible, setEditModalVisible] = useState(false);
@@ -33,7 +36,7 @@ export default function Profile() {
 
   const refreshUserData = async () => {
     try {
-      const token = await user.getIdToken(true); // Force refresh token
+      const token = await user.getIdToken(true); 
       const res = await fetch('http://localhost:5000/api/users/me', {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -89,7 +92,6 @@ export default function Profile() {
 const updateUserInfo = async () => {
   try {
     const token = await user.getIdToken();
-    // Build a full payload so syncUser doesn't overwrite any fields with `undefined`
     const payload = {
       firebaseUID: user.uid,
       email:       userData.email,
@@ -98,7 +100,7 @@ const updateUserInfo = async () => {
       reviewScoreUser: userData.reviewScoreUser,
       totalReviews:    userData.totalReviews,
       emergencyphone:  emergencyPhone,
-      // the fields we're editing:
+
       firstName:   editFirstName,
       lastName:    editLastName,
       phone:       editPhone,
@@ -106,7 +108,7 @@ const updateUserInfo = async () => {
     };
 
     const res = await fetch('http://localhost:5000/api/users', {
-      method: 'POST', // your syncUser route
+      method: 'POST', // syncUser route
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`
@@ -117,7 +119,6 @@ const updateUserInfo = async () => {
     if (!res.ok) throw new Error('Update failed');
     const updated = await res.json();
 
-    // update local state
     setUserData(updated);
     if (editProfilePhoto) setProfilePhoto({ uri: editProfilePhoto });
     setEditModalVisible(false);
@@ -137,7 +138,7 @@ const updateEmergencyContact = async () => {
 
   try {
     setIsUpdating(true);
-    const token = await auth.currentUser.getIdToken(); // Get the ID token for authorization
+    const token = await auth.currentUser.getIdToken(); 
 
     const res = await fetch('http://localhost:5000/api/users/me/emergencycontact', {
       method: 'PUT',
@@ -152,8 +153,8 @@ const updateEmergencyContact = async () => {
 
     if (res.ok) {
       Alert.alert('Emergency contact updated successfully');
-      setEmergencyPhone(newEmergencyPhone); // Update the local state
-      setEditEmergencyContactModalVisible(false); // Close the modal
+      setEmergencyPhone(newEmergencyPhone); 
+      setEditEmergencyContactModalVisible(false); 
     } else {
       Alert.alert(data.message || 'Failed to update emergency contact');
     }
@@ -209,7 +210,6 @@ const updateEmergencyContact = async () => {
       Alert.alert(`Driver info ${isDriver ? 'updated' : 'added'}!`);
       setAddDriverModalVisible(false);
 
-      // re-fetch
       const updatedRes = await fetch('http://localhost:5000/api/users/me', {
         headers: { Authorization: `Bearer ${token}` }
       });

@@ -7,45 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { auth } from '../firebaseConfig';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 
-// TODO:
-// 1. Sort ongoing ridestatus to the top
-// 2. Link it to ride page
-// 3. Implement cancel button
-
-/*
-const RideHistoryScreen = () => {
-  // Sample data
-  const [rides, setRides] = useState([
-    {
-      id: '1',
-      from: 'Central',
-      to: 'Airport',
-      cost: 35.5,
-      dateTime: '2025-04-10T14:00:00',
-      rideStatus: 'Ongoing',
-      driverPhoto: require('@/assets/images/fareshare/logo.png')
-    },
-    {
-      id: '2',
-      from: 'Downtown',
-      to: 'Uptown',
-      cost: 22.0,
-      dateTime: '2025-04-09T10:30:00',
-      rideStatus: 'Cancelled',
-      driverPhoto: require('@/assets/images/fareshare/logo.png')
-    },
-    {
-      id: '3',
-      from: 'Station',
-      to: 'Beach',
-      cost: 18.0,
-      dateTime: '2025-04-08T18:45:00',
-      rideStatus: 'Completed',
-      driverPhoto: require('@/assets/images/fareshare/logo.png')
-    },
-  ]);
-*/
-
+//Displays all the ride histories for the logged in user (including the driver history if they are a driver)
 const RideHistoryScreen = () => {
 
   const [searchText, setSearchText] = useState('');

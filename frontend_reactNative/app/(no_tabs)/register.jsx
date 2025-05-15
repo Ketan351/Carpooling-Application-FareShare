@@ -1,4 +1,4 @@
-// app/(no_tabs)/register.jsx
+//Import components
 import React, { useState } from 'react';
 import {
   SafeAreaView,
@@ -15,6 +15,7 @@ import { auth } from '../firebaseConfig';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { useRouter } from 'expo-router';
 
+//Registration screen for the user to register to the FareShare application using email and password
 export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,7 +24,6 @@ export default function RegisterScreen() {
   const [phone, setPhone] = useState('');
   const router = useRouter();
 
-  // cross‐platform popup
   const showPopup = (msg) => {
     if (Platform.OS === 'android') {
       ToastAndroid.show(msg, ToastAndroid.SHORT);
@@ -35,7 +35,6 @@ export default function RegisterScreen() {
   };
 
   const validatePassword = (pwd) => {
-    // at least 6 chars, 1 uppercase, 1 lowercase, 1 number, 1 special
     const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{6,}$/;
     return regex.test(pwd);
   };
@@ -54,7 +53,6 @@ export default function RegisterScreen() {
       const token = await user.getIdToken();
       const uid = user.uid;
 
-      // your existing backend call - connects only web app to backend, need to see how to connect android and ios to backend
       await fetch('http://localhost:5000/api/users', {
         method: 'POST',
         headers: {
@@ -175,4 +173,3 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 });
-//End of file

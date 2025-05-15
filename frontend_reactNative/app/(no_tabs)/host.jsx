@@ -1,3 +1,4 @@
+//Import Components
 import { StyleSheet, SafeAreaView, TouchableOpacity, View, Text, Image, TextInput, Platform, ScrollView, Modal, Switch, Alert } from 'react-native';
 import { FlatList } from 'react-native';
 import { useState, useEffect } from 'react';
@@ -10,7 +11,7 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { Feather } from '@expo/vector-icons';
 import { fetchPlaceSuggestions } from '../utils/locationService.js';
 
-
+//Driver can host a ride by entering the details of the ride and shows the ride
 export default function HostList() {
   const [from, setFrom] = useState('');
   const [fromSuggestions, setFromSuggestions] = useState([]);
@@ -52,7 +53,7 @@ export default function HostList() {
       );
       const data = await res.json();
       if (res.ok) {
-        setDriverId(data.driverId); // assuming backend returns { driverId }
+        setDriverId(data.driverId); 
       } else {
         console.error(data.message);
       }
@@ -124,7 +125,7 @@ const handleToSelect = (item) => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`, // Pass token for backend to decode UID
+          'Authorization': `Bearer ${token}`, 
         },
         body: JSON.stringify(rideData),
       });
@@ -145,7 +146,7 @@ const handleToSelect = (item) => {
     
       Alert.alert("Success", "Your ride was hosted successfully!");
       setConfirmVisible(false);
-      router.push(`/rides/${result._id}`); // or navigate elsewhere
+      router.push(`/rides/${result._id}`); 
 
     } catch (err) {
       console.error("Ride creation error:", err);
@@ -233,16 +234,16 @@ const handleToSelect = (item) => {
               />
               
              {fromSuggestions.length > 0 && (
-  <FlatList
-    data={fromSuggestions}
-    keyExtractor={(item, index) => index.toString()}
-    renderItem={({ item }) => (
-      <TouchableOpacity onPress={() => handleFromSelect(item)}>
-        <Text style={styles.suggestion}>{item.name}</Text>
-      </TouchableOpacity>
-    )}
-  />
-)}
+              <FlatList
+                  data={fromSuggestions}
+                  keyExtractor={(item, index) => index.toString()}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity onPress={() => handleFromSelect(item)}>
+                      <Text style={styles.suggestion}>{item.name}</Text>
+                    </TouchableOpacity>
+                  )}
+                />
+              )}
               <TextInput
                 style={styles.input}
                 placeholder="To (Destination)"
@@ -250,16 +251,16 @@ const handleToSelect = (item) => {
                 onChangeText={setTo}
               />
               {toSuggestions.length > 0 && (
-  <FlatList
-    data={toSuggestions}
-    keyExtractor={(item, index) => index.toString()}
-    renderItem={({ item }) => (
-      <TouchableOpacity onPress={() => handleToSelect(item)}>
-        <Text style={styles.suggestion}>{item.name}</Text>
-      </TouchableOpacity>
-    )}
-  />
-)}
+              <FlatList
+                data={toSuggestions}
+                keyExtractor={(item, index) => index.toString()}
+                renderItem={({ item }) => (
+                  <TouchableOpacity onPress={() => handleToSelect(item)}>
+                    <Text style={styles.suggestion}>{item.name}</Text>
+                  </TouchableOpacity>
+                )}
+              />
+            )}
               <TextInput
                    style={styles.input}
                    placeholder="No. of seats"
@@ -390,22 +391,22 @@ const styles = StyleSheet.create({
         borderRadius: 10 
     },
     suggestion: {
-  padding: 8,
-  backgroundColor: '#f0f0f0',
-  borderBottomWidth: 1,
-  borderColor: '#ccc',
-},
-absoluteSuggestions: {
-  position: 'absolute',
-  top: 60, // adjust depending on input field position
-  left: 16,
-  right: 16,
-  backgroundColor: '#fff',
-  zIndex: 10,
-  elevation: 10,
-  borderRadius: 5,
-  maxHeight: 150,
-},
+      padding: 8,
+      backgroundColor: '#f0f0f0',
+      borderBottomWidth: 1,
+      borderColor: '#ccc',
+  },
+    absoluteSuggestions: {
+      position: 'absolute',
+      top: 60, 
+      left: 16,
+      right: 16,
+      backgroundColor: '#fff',
+      zIndex: 10,
+      elevation: 10,
+      borderRadius: 5,
+      maxHeight: 150,
+    },
     title: { 
         fontSize: 24, 
         fontWeight: 'bold', 

@@ -1,7 +1,10 @@
+//reviewController.js
+
 const Ride = require('../models/Ride');
 const Driver = require('../models/Driver');
 const User = require('../models/User');
 
+//Users can submit a rating for driver if the ride has been completed 
 exports.submitReview = async (req, res, next) => {
   try {
     const user = await User.findOne({ firebaseUID: req.user.uid });
@@ -20,6 +23,7 @@ exports.submitReview = async (req, res, next) => {
     const driver = await Driver.findById(ride.driverID);
     if (!driver) return res.status(404).json({ message: 'Driver not found' });
 
+    //Updating the scores given by the users and number of reviewers for the driver
     driver.reviewScoreDriver = driver.reviewScoreDriver + rating;
     driver.totalReviews = driver.totalReviews + 1;
 
