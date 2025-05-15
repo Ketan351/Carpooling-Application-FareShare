@@ -276,9 +276,18 @@ const updateEmergencyContact = async () => {
               {user ? (
                 <>
                   <Text style={{ color: '#fff', fontWeight: 'bold', marginRight: 4 }}>{user.email.split('@')[0]}</Text>
-                  <TouchableOpacity onPress={() => signOut(auth)}>
-                    <Feather name="log-out" size={22} color="black" />
-                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    onPress={async () => {
+                      try {
+                        await signOut(auth);
+                        router.replace('/login');
+                      } catch (e) {
+                        console.error('Logout failed', e);
+                      }
+                    }}
+                >
+                  <Feather name="log-out" size={22} color="black" />
+                </TouchableOpacity>
                 </>
               ) : (
                 <>

@@ -24,7 +24,6 @@ export default function HostList() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
-  const [prioritizeGroups, setPrioritizeGroups] = useState(false);
   const [driverId, setDriverId] = useState(null);
   const router = useRouter();
   const [user, setUser] = useState(null);
@@ -42,7 +41,15 @@ export default function HostList() {
   const fetchDriverId = async () => {
     if (!user) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/drivers/${user.uid}`);
+      const token = await user.getIdToken();
+      const res = await fetch(
+        `http://localhost:5000/api/drivers/${user.uid}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,                
+            'Content-Type': 'application/json',
+          }
+        }
+      );
       const data = await res.json();
       if (res.ok) {
         setDriverId(data.driverId); // assuming backend returns { driverId }
@@ -111,7 +118,6 @@ const handleToSelect = (item) => {
         dateTime: date.toISOString(),
         fromCoordinates: [fromcoordinates[0],fromcoordinates[1]], // [lng, lat]
         toCoordinates: [tocoordinates[0],tocoordinates[1]],
-        prioritizeGroups,
       };
 
       const res = await fetch('http://localhost:5000/api/rides', {
@@ -185,9 +191,18 @@ const handleToSelect = (item) => {
                   <Text style={{ color: '#fff', fontWeight: 'bold', marginRight: 4 }}>
                   {user.email.split('@')[0]}
                   </Text>
-                  <TouchableOpacity onPress={() => signOut(auth)}>
+                  <TouchableOpacity 
+                    onPress={async () => {
+                      try {
+                        await signOut(auth);
+                        router.replace('/login');
+                      } catch (e) {
+                        console.error('Logout failed', e);
+                      }
+                    }}
+                >
                   <Feather name="log-out" size={22} color="black" />
-                  </TouchableOpacity>
+                </TouchableOpacity>
               </>
               ) : (
               <>
@@ -326,16 +341,6 @@ const handleToSelect = (item) => {
                 </View>
               </View>
 
-              {/* Prioritize Groups Toggle */}
-              <View style={styles.toggleContainer}>
-                <Text style={styles.toggleLabel}>Prioritize Groups</Text>
-                <Switch
-                  value={prioritizeGroups}
-                  onValueChange={setPrioritizeGroups}
-                  trackColor={{ false: '#767577', true: '#0BC2DE' }}
-                  thumbColor={prioritizeGroups ? '#06D6A0' : '#f4f3f4'}
-                />
-              </View>
             </View>
           </ScrollView>
 
@@ -434,17 +439,6 @@ absoluteSuggestions: {
         borderRadius: 8, 
         padding: 12, 
         justifyContent: 'center' 
-    },
-    toggleContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginVertical: 12,
-        paddingHorizontal: 16,
-    },
-        toggleLabel: {
-        fontSize: 16,
-        fontWeight: 'bold',
     },
     submitButton: { 
         backgroundColor: '#EF476F', 

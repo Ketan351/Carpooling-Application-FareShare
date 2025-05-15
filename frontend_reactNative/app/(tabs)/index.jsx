@@ -20,7 +20,8 @@ export default function HomeScreen() {
   const [loadingRides, setLoadingRides] = useState(true);
 
   const [isDriver, setIsDriver] = useState(false);
-  
+  const [profileId, setProfileId] = useState(null);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
@@ -67,6 +68,7 @@ export default function HomeScreen() {
       if (res.ok) {
         const profile = await res.json();
         setIsDriver(!!profile.licenseValidated);
+        setProfileId(profile._id);
       } else {
         setIsDriver(false);
       }
@@ -233,17 +235,15 @@ export default function HomeScreen() {
               )}
               keyExtractor={item => item._id.toString()}
               renderItem={({ item }) => {
-                let borderColor;
-                switch (item.status) {
-                  case 'pending':
-                    borderColor = '#FFD166';
-                    break;
-                  case 'ongoing':
-                    borderColor = '#8338EC';
-                    break;
-                  default:
-                    borderColor = '#ddd';
-                }
+                let borderColor = (item.driverID?.userID._id === profileId)
+               ? '#06D6A0'
+               // 2) otherwise status‐based amber / purple
+               : (item.status === 'pending'
+                   ? '#FFD166'
+                   : item.status === 'ongoing'
+                     ? '#8338EC'
+                     : '#ddd'
+                 );
                 const driverName = item.driverID?.userID
                   ? `${item.driverID.userID.firstName} ${item.driverID.userID.lastName}`
                   : 'Unknown';

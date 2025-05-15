@@ -236,6 +236,22 @@ export default function MapViewScreen() {
         }}>
           SOS
         </button>
+
+        {/* new Home button */}
+        <button
+          onClick={() => router.push('/')}
+          style={{
+            padding: '12px 20px',
+            backgroundColor: '#007aff',
+            color: 'white',
+            border: 'none',
+            borderRadius: '8px',
+            fontWeight: 'bold',
+            cursor: 'pointer'
+          }}
+        >
+          Home
+        </button>
       </div>
 
       {showRating && isDriver !== 'true' && (
