@@ -336,12 +336,13 @@ export default function RideStatus() {
     {/* Driver buttons when ride is pending */}
     {isDriver && ride.status === 'pending' && (
       <View style={styles.driverButtonsContainer}>
+        {ride.passengers && ride.passengers.length > 0 && (
         <TouchableOpacity 
           style={[styles.driverActionButton, { backgroundColor: '#06D6A0' }]} // Green background for Start
           onPress={handleStartRide}
         >
           <Text style={styles.driverActionButtonText}>Start Ride</Text>
-        </TouchableOpacity>
+        </TouchableOpacity> )}
         <TouchableOpacity 
           style={[styles.driverActionButton, { backgroundColor: '#EF476F' }]} // Red background for Cancel
           onPress={handleCancelRide}
@@ -373,29 +374,41 @@ export default function RideStatus() {
   </View>
 )}
 
-    {/* Rider buttons */}
-        {!isDriver && ride.status !== 'completed' && (
-          <View style={styles.driverButtonsContainer}>
-            <TouchableOpacity
-  style={[styles.driverActionButton, { backgroundColor: '#06D6A0' }]}
-  onPress={() => {
-    router.push({
-      pathname: '/mapview',
-      params: {
-        rideId: rideID,
-        from: JSON.stringify(ride.fromCoordinates),
-        to: JSON.stringify(ride.toCoordinates),
-        isDriver: false
-      }
-    });
-  }}>
-  <Text style={styles.driverActionButtonText}>Check Map</Text>
-</TouchableOpacity>
-            <TouchableOpacity style={[styles.driverActionButton, { backgroundColor: '#EF476F' }]} onPress={() => setGiveUpModalVisible(true)}>
-              <Text style={styles.driverActionButtonText}>Give Up Seat</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+    {/* Rider/User buttons */}
+        {/* Give up Seat button only when the ride is pending for User */}
+{!isDriver && ride.status === 'pending' && (
+  <View style={styles.driverButtonsContainer}>
+    <TouchableOpacity
+      style={[styles.driverActionButton, { backgroundColor: '#EF476F' }]}
+      onPress={() => setGiveUpModalVisible(true)}
+    >
+      <Text style={styles.driverActionButtonText}>Give Up Seat</Text>
+    </TouchableOpacity>
+  </View>
+)}
+
+{/* Check Map button only when the ride is ongoing for User */}
+{!isDriver && ride.status === 'ongoing' && (
+  <View style={styles.driverButtonsContainer}>
+    <TouchableOpacity
+      style={[styles.driverActionButton, { backgroundColor: '#06D6A0' }]}
+      onPress={() => {
+        router.push({
+          pathname: '/mapview',
+          params: {
+            rideId: rideID,
+            from: JSON.stringify(ride.fromCoordinates),
+            to: JSON.stringify(ride.toCoordinates),
+            isDriver: false
+          }
+        });
+      }}
+    >
+      <Text style={styles.driverActionButtonText}>Check Map</Text>
+    </TouchableOpacity>
+  </View>
+)}
+
 
     {/* Completed ride back / Cancelled ride button */}
     {ride && (ride.status === 'completed' || ride.status === 'cancelled')  && (
