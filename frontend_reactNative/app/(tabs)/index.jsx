@@ -228,16 +228,29 @@ export default function HomeScreen() {
           ) : (
             <FlatList
               horizontal
-              data={recentRides}
+              data={recentRides.filter(item =>
+                item.status === 'pending' || item.status === 'ongoing'
+              )}
               keyExtractor={item => item._id.toString()}
               renderItem={({ item }) => {
+                let borderColor;
+                switch (item.status) {
+                  case 'pending':
+                    borderColor = '#FFD166';
+                    break;
+                  case 'ongoing':
+                    borderColor = '#8338EC';
+                    break;
+                  default:
+                    borderColor = '#ddd';
+                }
                 const driverName = item.driverID?.userID
                   ? `${item.driverID.userID.firstName} ${item.driverID.userID.lastName}`
                   : 'Unknown';
                 const carName = item.driverID?.carName ?? 'Unknown';
                 return (
                   <TouchableOpacity
-                    style={styles.rideCard}
+                    style={[styles.rideCard, { borderColor }]}
                     onPress={() => router.push(`rides/${item._id}`)}
                   >
                     <Text>From: {item.from}</Text>
@@ -383,12 +396,13 @@ const styles = StyleSheet.create({
   rideCard: {
     width: 300,
     height: 180,
-    borderWidth: 3,
-    borderColor: '#ddd',
     borderRadius: 8,
     padding: 15,
     marginRight: 12,
     justifyContent: 'space-between',
+    borderWidth: 1,
+    borderLeftWidth: 6,
+    borderBottomWidth: 6,
   },
   driverInfo: {
     flexDirection: 'row',
