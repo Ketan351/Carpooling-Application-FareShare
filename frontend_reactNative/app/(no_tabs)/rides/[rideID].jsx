@@ -164,9 +164,11 @@ export default function RideStatus() {
       if (!res.ok) throw new Error('Failed to start ride');
       setRide(prev => ({ ...prev, status: 'ongoing' }));
       setOtpModalVisible(false);
+      console.log(rideID);
       router.push({
     pathname: '/mapview',
     params: {
+      rideId: rideID,
       from: JSON.stringify(ride.fromCoordinates),
       to: JSON.stringify(ride.toCoordinates),
       driverId: ride.driverID?._id ?? '',
@@ -349,6 +351,28 @@ export default function RideStatus() {
       </View>
     )}
 
+    {/* Driver buttons when ride is ongoing */}
+{isDriver && ride.status === 'ongoing' && (
+  <View style={styles.driverButtonsContainer}>
+    {/* Check Map */}
+    <TouchableOpacity
+      style={[styles.driverActionButton, { backgroundColor: '#2196F3' }]}
+      onPress={() => router.push({
+        pathname: '/mapview',
+        params: {
+          rideId: rideID,
+          from: JSON.stringify(ride.fromCoordinates),
+          to:   JSON.stringify(ride.toCoordinates),
+          driverId: ride.driverID?._id,
+          isDriver: true
+        }
+      })}
+    >
+      <Text style={styles.driverActionButtonText}>Check Map</Text>
+    </TouchableOpacity>
+  </View>
+)}
+
     {/* Rider buttons */}
         {!isDriver && ride.status !== 'completed' && (
           <View style={styles.driverButtonsContainer}>
@@ -358,6 +382,7 @@ export default function RideStatus() {
     router.push({
       pathname: '/mapview',
       params: {
+        rideId: rideID,
         from: JSON.stringify(ride.fromCoordinates),
         to: JSON.stringify(ride.toCoordinates),
         isDriver: false

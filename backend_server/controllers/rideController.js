@@ -135,7 +135,7 @@ exports.getRideById = async (req, res, next) => {
     const ride = await Ride.findById(req.params.rideId)
       .populate({
         path: 'driverID',
-        select: 'carName userID',
+        select: 'carName userID reviewScoreDriver totalReviews',
         populate: { path: 'userID', select: 'firstName lastName' }
       })
       .populate('passengers.userID', 'firstName lastName');
@@ -272,7 +272,7 @@ exports.completeRide = async (req, res, next) => {
     const driver = await Driver.findOne({ userID: user._id });
     if (!driver) return res.status(403).json({ message: 'Not a driver' });
 
-    if (ride.driverID.userID.toString() !== driver) {
+    if (ride.driverID.userID._id.toString() !== user._id.toString()) {
       return res.status(403).json({ message: 'Only the driver can complete the ride' });
     }
 

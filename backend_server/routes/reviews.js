@@ -3,7 +3,7 @@ const router = express.Router();
 const { submitReview } = require('../controllers/reviewController');
 const auth = require('../middlewares/authMiddleware');
 
-router.post('/:rideId/reviews',  submitReview);
+router.post('/:rideId/reviews', auth,  submitReview);
 
 module.exports = router;
 

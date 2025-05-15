@@ -1,18 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
-import { useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { auth } from '../firebaseConfig';
 
 mapboxgl.accessToken = 'pk.eyJ1Ijoia2V0YW4zNTEiLCJhIjoiY21hbHVva2pnMGN6ajJrcHJ4ejdleGUwZCJ9.V1OW8gbg8Pdo1nhJD-a3Fw';
 
 export default function MapViewScreen() {
-  const { from, to,isDriver,driverId } = useLocalSearchParams();
+  const { rideId, from, to,isDriver,driverId } = useLocalSearchParams();
   const fromCoord = JSON.parse(from);
   const toCoord = JSON.parse(to);
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
   const [userLocation, setUserLocation] = useState(null);
   const [notificationSent, setNotificationSent] = useState(false);
+  const [rideStatus, setRideStatus] = useState(null);
+  const router = useRouter();
+
 
   useEffect(() => {
     navigator.geolocation.getCurrentPosition(
@@ -23,6 +26,29 @@ export default function MapViewScreen() {
       { enableHighAccuracy: true }
     );
   }, []);
+
+    // for passengers: poll ride status and show rating once it's completed
+  useEffect(() => {
+    if (isDriver === 'true') return;
+    let interval = setInterval(async () => {
+      try {
+        const token = await auth.currentUser.getIdToken();
+        const res = await fetch(
+          `http://localhost:5000/api/rides/${rideId}`, 
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        const data = await res.json();
+        setRideStatus(data.status);
+        if (data.status === 'completed') {
+          setShowRating(true);
+          clearInterval(interval);
+        }
+      } catch (e) {
+        console.error('Status poll failed', e);
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [isDriver]);
 
   useEffect(() => {
     const map = new mapboxgl.Map({
@@ -152,20 +178,32 @@ export default function MapViewScreen() {
         zIndex: 1,
       }}>
         {isDriver === 'true' && (
-    <button
-      onClick={() => setShowRating(true)}
-      style={{
-        padding: '18px 48px',
-        backgroundColor: 'green',
-        color: 'white',
-        border: 'none',
-        borderRadius: '8px',
-        fontWeight: 'bold',
-        cursor: 'pointer'
-      }}>
-      Complete
-    </button>
-  )}
+  <button
+    onClick={async () => {
+      try {
+        const token = await auth.currentUser.getIdToken();
+        console.log('Completing ride:', rideId, 'URL:', `http://localhost:5000/api/rides/${rideId}/complete`);
+        const res = await fetch(
+          `http://localhost:5000/api/rides/${rideId}/complete`,
+          { method: 'POST', headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!res.ok) throw new Error('Complete failed');
+        alert('Ride marked completed');
+        router.push(`/rides/${rideId}`);
+      } catch (err) {
+        console.error(err);
+        alert('Error completing ride');
+      }
+    }}
+    style={{
+      padding: '18px 48px', backgroundColor: 'green',
+      color: 'white', border: 'none', borderRadius: '8px',
+      fontWeight: 'bold', cursor: 'pointer'
+    }}
+  >
+    Complete
+  </button>
+)}
 
         <button onClick={async () => {
           if (!userLocation) {
@@ -200,7 +238,7 @@ export default function MapViewScreen() {
         </button>
       </div>
 
-      {showRating && (
+      {showRating && isDriver !== 'true' && (
         <div style={{
           position: 'absolute',
           top: 0,
@@ -242,13 +280,19 @@ export default function MapViewScreen() {
                   return;
                 }
                 try {
-                  await fetch('http://localhost:5000/api/review', {
+                  const token = await auth.currentUser.getIdToken();
+                  const res = await fetch(`http://localhost:5000/api/reviews/${rideId}/reviews`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ driverId: new URLSearchParams(window.location.search).get('driverId'), stars: rating })
-                  });
+                    headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization' : `Bearer ${token}`,},
+                    body: JSON.stringify({ rating }), });
+
+                    const data = await res.json();
+                    console.log(data);
                   setShowRating(false);
-                  window.location.href = '/';
+                  console.log(rideId);
+                  router.push(`/rides/${rideId}`);
                 } catch (err) {
                   console.error('Error submitting review:', err);
                 }
