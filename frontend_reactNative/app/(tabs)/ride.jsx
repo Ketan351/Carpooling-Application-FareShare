@@ -36,8 +36,13 @@ export default function RideList() {
                         }
                     });
                     const data = await res.json();
-                    setAllRides(data);
-                    setFilteredRides(data); 
+                        setAllRides(data);
+                        const now = new Date();
+                        const upcomingPending = data.filter(ride =>
+                        ride.status === 'pending' &&
+                        new Date(ride.dateTime) > now
+                    );
+                    setFilteredRides(upcomingPending);
                 } catch (error) {
                     console.error("Error fetching rides:", error);
                 }
@@ -71,24 +76,32 @@ export default function RideList() {
     };
 
     const handleSearch = () => {
+        const now = new Date();
         const selectedDate = new Date(date);
         const threeDaysLater = new Date(selectedDate);
         threeDaysLater.setDate(selectedDate.getDate() + 3);
-        threeDaysLater.setHours(23, 59, 59, 999); // Set to the very end of the third day
+        threeDaysLater.setHours(23, 59, 59, 999);
 
         const newFiltered = allRides.filter(ride => {
             const rideDateTime = new Date(ride.dateTime);
-            const isWithinNextThreeDays =
-                rideDateTime >= selectedDate && rideDateTime <= threeDaysLater;
 
+            // only pending & future
+            if (ride.status !== 'pending' || rideDateTime <= now) return false;
+
+            // still within your 3-day window
+            if (rideDateTime < selectedDate || rideDateTime > threeDaysLater) return false;
+
+            // your existing from/to/seats matches
             const fromMatch = !from || ride.from?.toLowerCase().includes(from.toLowerCase());
-            const toMatch = !to || ride.to?.toLowerCase().includes(to.toLowerCase());
+            const toMatch   = !to   || ride.to?.toLowerCase().includes(to.toLowerCase());
             const seatMatch = seats ? ride.seats >= parseInt(seats) : true;
 
-            return fromMatch && toMatch && seatMatch && isWithinNextThreeDays;
+            return fromMatch && toMatch && seatMatch;
         });
+
         setFilteredRides(newFiltered);
     };
+
 
     const onChangeDate = (event, selectedDate) => {
         setShowDatePicker(Platform.OS === 'ios');
