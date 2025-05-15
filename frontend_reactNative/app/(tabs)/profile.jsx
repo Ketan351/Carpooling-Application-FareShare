@@ -238,7 +238,6 @@ const updateEmergencyContact = async () => {
       },
       body: JSON.stringify({
         groupName: newGroupName,
-        groupColor: newGroupColor,
         userUid: user.uid  
       }),
     });
