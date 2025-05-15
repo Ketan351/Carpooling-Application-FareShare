@@ -233,18 +233,28 @@ const handleToSelect = (item) => {
   />
 )}
               <TextInput
-                style={styles.input}
-                placeholder="No. of seats"
-                value={seats}
-                onChangeText={setSeats}
-                keyboardType="numeric"
-              />
+                   style={styles.input}
+                   placeholder="No. of seats"
+                   keyboardType="numeric"
+                   value={seats}
+                   onChangeText={text => {
+                     const digitsOnly = text.replace(/[^0-9]/g, '');
+                     setSeats(digitsOnly);
+                   }}
+                 />
               <TextInput
                 style={styles.input}
                 placeholder="Cost per seat"
-                value={cost}
-                onChangeText={setCost}
                 keyboardType="numeric"
+                value={cost}
+                onChangeText={text => {
+                  // allow only digits and a single dot
+                  let cleaned = text.replace(/[^0-9.]/g, '');
+                  const parts = cleaned.split('.');
+                  // re-join so only the first dot remains
+                  cleaned = parts.shift() + (parts.length ? '.' + parts.join('') : '');
+                  setCost(cleaned);
+                }}
               />
 
               <View style={styles.dateTimeContainer}>

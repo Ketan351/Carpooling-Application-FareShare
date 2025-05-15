@@ -285,7 +285,14 @@ export default function RideStatus() {
                   : 'Unknown Driver'}
               </Text>
               <Text style={styles.meta}>Car: {ride.driverID?.carName ?? '–'}</Text>
-              <Text style={styles.meta}>Rating: {ride.driverID?.reviewScoreDriver ?? '–'} ⭐ ({ride.driverID?.totalReviews ?? 0})</Text>
+                  <Text style={styles.meta}>
+                    Rating:{' '}
+                    {ride.driverID?.totalReviews > 0
+                      ? (ride.driverID.reviewScoreDriver / ride.driverID.totalReviews).toFixed(1)
+                      : '–'
+                    }{' '}
+                    ⭐ ({ride.driverID?.totalReviews ?? 0})
+                  </Text>
             </View>
           </View>
 

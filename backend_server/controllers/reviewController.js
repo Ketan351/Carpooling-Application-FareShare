@@ -20,12 +20,8 @@ exports.submitReview = async (req, res, next) => {
     const driver = await Driver.findById(ride.driverID);
     if (!driver) return res.status(404).json({ message: 'Driver not found' });
 
-    // Update review score and count
-    const newTotal = driver.totalReviews + 1;
-    driver.reviewScoreDriver = (
-      (driver.reviewScoreDriver * driver.totalReviews + rating) / newTotal
-    ).toFixed(2);
-    driver.totalReviews = newTotal;
+    driver.reviewScoreDriver = driver.reviewScoreDriver + rating;
+    driver.totalReviews = driver.totalReviews + 1;
 
     await driver.save();
 
