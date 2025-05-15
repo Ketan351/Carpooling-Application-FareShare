@@ -438,9 +438,11 @@ export default function RideStatus() {
                     const hasError = errorOtps[id];
                     const isValid = validatedOtps[id];
                     return (
-                      <View style={{ marginVertical: 10 }}>
-                        <Text style={{ fontWeight: 'bold' }}>{item.userID.firstName || 'Passenger'}</Text>
-                        <TextInput
+                 <View style={styles.otpValidationContainer}>
+                   <Text style={styles.otpName}>
+                     {item.userID.firstName} {item.userID.lastName}
+                   </Text>
+                      <TextInput
                           placeholder="Enter OTP"
                           value={otpInputs[id] || ''}
                           onChangeText={text => {
@@ -451,7 +453,7 @@ export default function RideStatus() {
                           editable={!isValid}
                           style={[
                             styles.otpInput,
-                            hasError && { borderColor: 'red', borderWidth: 1 }
+                            hasError && { borderColor: 'red', borderWidth: 2 }
                           ]}
                         />
                         <TouchableOpacity
@@ -459,7 +461,9 @@ export default function RideStatus() {
                           disabled={isValid}
                           style={[
                             styles.validateButton,
-                            isValid && { opacity: 0.5 }
+                            isValid
+                            ? styles.validateButtonVerified
+                            : styles.validateButtonDefault
                           ]}
                         >
                           <Text style={styles.validateButtonText}>{isValid ? 'Verified' : 'Validate'}</Text>
@@ -611,7 +615,7 @@ driverButtonsContainer: {
     fontSize: 16,
     fontWeight: 'bold',
   },
-  otpContainer: {
+otpContainer: {
     padding: 12,
     marginBottom: 16,
     backgroundColor: '#f0f0f0',
@@ -627,5 +631,57 @@ driverButtonsContainer: {
     marginTop: 4,
     textAlign: 'center',
   },
+   validateButtonDefault: {
+    backgroundColor: '#8338EC',
+  },
+  validateButtonVerified: {
+    backgroundColor: '#06D6A0',
+  },
+  validateButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+
+  otpValidationContainer: {
+    backgroundColor: '#fff',
+    padding: 16,
+    marginVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#ddd',
+  },
+  otpName: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 8,
+    color: '#333',
+  },
+  otpInput: {
+    height: 48,
+    backgroundColor: '#f4f4f4',
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    fontSize: 16,
+    marginBottom: 12,
+  },
+  validateButton: {
+    paddingVertical: 12,
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  validateButtonDefault: {
+    backgroundColor: '#8338EC',
+  },
+  validateButtonVerified: {
+    backgroundColor: '#06D6A0',
+  },
+  validateButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+
+
 });
 
